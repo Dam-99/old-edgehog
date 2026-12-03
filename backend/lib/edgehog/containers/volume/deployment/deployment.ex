@@ -133,6 +133,7 @@ defmodule Edgehog.Containers.Volume.Deployment do
     destroy :destroy_if_dangling do
       require_atomic? false
       validate Validations.Dangling
+      validate Validations.VolumeReclaimPolicy
     end
   end
 

@@ -1238,16 +1238,16 @@ type DeploymentEvent {
   timestamp: DateTime
 
   "The status value reported by the device for this deployment event."
-  status: DeploymentEventStatus!
+  status: DeploymentEventStatus
 
   "The GraphQL Relay ID of the resource deployment that emitted this event."
-  resourceId: ID!
+  resourceId: ID
 
   "Additional human-readable context or error details reported with the event."
-  message: String!
+  message: String
 
   "Additional information or diagnostic details for the event."
-  addInfo: [String!]!
+  addInfo: [String!]
 }
 
 type ImageDeploymentEvent {
@@ -1255,16 +1255,16 @@ type ImageDeploymentEvent {
   timestamp: DateTime
 
   "The status value reported by the device for this image event."
-  status: ImageDeploymentEventStatus!
+  status: ImageDeploymentEventStatus
 
   "The GraphQL Relay ID of the resource deployment that emitted this event."
-  resourceId: ID!
+  resourceId: ID
 
   "Additional human-readable context or error details reported with the event."
-  message: String!
+  message: String
 
   "Additional information or diagnostic details for the event."
-  addInfo: [String!]!
+  addInfo: [String!]
 }
 
 type VolumeDeploymentEvent {
@@ -1272,16 +1272,16 @@ type VolumeDeploymentEvent {
   timestamp: DateTime
 
   "The status value reported by the device for this volume event."
-  status: VolumeDeploymentEventStatus!
+  status: VolumeDeploymentEventStatus
 
   "The GraphQL Relay ID of the resource deployment that emitted this event."
-  resourceId: ID!
+  resourceId: ID
 
   "Additional human-readable context or error details reported with the event."
-  message: String!
+  message: String
 
   "Additional information or diagnostic details for the event."
-  addInfo: [String!]!
+  addInfo: [String!]
 }
 
 type NetworkDeploymentEvent {
@@ -1289,16 +1289,16 @@ type NetworkDeploymentEvent {
   timestamp: DateTime
 
   "The status value reported by the device for this network event."
-  status: NetworkDeploymentEventStatus!
+  status: NetworkDeploymentEventStatus
 
   "The GraphQL Relay ID of the resource deployment that emitted this event."
-  resourceId: ID!
+  resourceId: ID
 
   "Additional human-readable context or error details reported with the event."
-  message: String!
+  message: String
 
   "Additional information or diagnostic details for the event."
-  addInfo: [String!]!
+  addInfo: [String!]
 }
 
 type EnvFileEvent {
@@ -1306,16 +1306,16 @@ type EnvFileEvent {
   timestamp: DateTime
 
   "The status value reported by the device for this env file event."
-  status: EnvFileEventStatus!
+  status: EnvFileEventStatus
 
   "The GraphQL Relay ID of the resource deployment that emitted this event."
-  resourceId: ID!
+  resourceId: ID
 
   "Additional human-readable context or error details reported with the event."
-  message: String!
+  message: String
 
   "Additional information or diagnostic details for the event."
-  addInfo: [String!]!
+  addInfo: [String!]
 }
 
 type FileBindEvent {
@@ -1323,16 +1323,16 @@ type FileBindEvent {
   timestamp: DateTime
 
   "The status value reported by the device for this file bind event."
-  status: FileBindEventStatus!
+  status: FileBindEventStatus
 
   "The GraphQL Relay ID of the resource deployment that emitted this event."
-  resourceId: ID!
+  resourceId: ID
 
   "Additional human-readable context or error details reported with the event."
-  message: String!
+  message: String
 
   "Additional information or diagnostic details for the event."
-  addInfo: [String!]!
+  addInfo: [String!]
 }
 
 input EnvFileSpecInput {
@@ -1386,16 +1386,16 @@ type ContainerDeploymentEvent {
   timestamp: DateTime
 
   "The status value reported by the device for this container event."
-  status: ContainerDeploymentEventStatus!
+  status: ContainerDeploymentEventStatus
 
   "The GraphQL Relay ID of the resource deployment that emitted this event."
-  resourceId: ID!
+  resourceId: ID
 
   "Additional human-readable context or error details reported with the event."
-  message: String!
+  message: String
 
   "Additional information or diagnostic details for the event."
-  addInfo: [String!]!
+  addInfo: [String!]
 }
 
 input DeviceRequestDescInput {

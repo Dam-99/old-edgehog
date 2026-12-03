@@ -76,5 +76,20 @@ defmodule Edgehog.Containers.VolumeTest do
 
       assert same_copy.id == retain_copy.id
     end
+
+    test "destroy_if_dangling rejects deletion if reclaim_policy is Retain, but allows it if Delete",
+         %{tenant: tenant} do
+      retain_volume = volume_fixture(tenant: tenant, reclaim_policy: "Retain")
+      delete_volume = volume_fixture(tenant: tenant, reclaim_policy: "Delete")
+
+      assert {:error, %Ash.Error.Invalid{errors: [error]}} =
+               Ash.destroy(retain_volume, action: :destroy_if_dangling, tenant: tenant)
+
+      assert error.message =~ "referenced volume reclaim policy is `retain`"
+      assert {:ok, _} = Ash.get(Volume, retain_volume.id, tenant: tenant)
+
+      assert :ok = Ash.destroy!(delete_volume, action: :destroy_if_dangling, tenant: tenant)
+      assert {:error, _} = Ash.get(Volume, delete_volume.id, tenant: tenant)
+    end
   end
 end

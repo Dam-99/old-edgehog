@@ -86,6 +86,7 @@ defmodule Edgehog.Containers.Volume do
 
       require_atomic? false
       validate Validations.Dangling
+      validate Validations.VolumeReclaimPolicy
     end
   end
 
