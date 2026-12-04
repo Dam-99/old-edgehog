@@ -136,6 +136,8 @@ config :edgehog,
     port: 9000
   }
 
+config :edgehog, :audit_store_events, false
+
 config :ex_aws, :s3,
   scheme: "http://",
   host: "localhost",
