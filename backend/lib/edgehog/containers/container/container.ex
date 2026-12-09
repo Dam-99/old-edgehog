@@ -36,6 +36,7 @@ defmodule Edgehog.Containers.Container do
   alias Edgehog.Containers.Container.Validations.VolumeTargetUniqueness
   alias Edgehog.Containers.ContainerVolume
   alias Edgehog.Containers.Image
+  alias Edgehog.Containers.SecretRef
   alias Edgehog.Containers.Types
 
   graphql do
@@ -55,7 +56,8 @@ defmodule Edgehog.Containers.Container do
                                container_volumes: :relay,
                                file_mounts: :relay,
                                device_mappings: :relay,
-                               device_requests: :relay
+                               device_requests: :relay,
+                               secret_refs: :relay
   end
 
   @container_attributes [
@@ -162,6 +164,7 @@ defmodule Edgehog.Containers.Container do
       argument :id, :uuid
       argument :image, :map
       argument :volumes, {:array, :map}
+      argument :secret_refs, {:array, :map}
       argument :networks, {:array, :map}
       argument :file_mounts, {:array, :map}
       argument :device_mappings, {:array, :map}
@@ -176,6 +179,10 @@ defmodule Edgehog.Containers.Container do
       change manage_relationship(:volumes,
                on_no_match: {:create, :copy},
                join_keys: [:target]
+             )
+
+      change manage_relationship(:secret_refs,
+               type: :create
              )
 
       change manage_relationship(:networks,
@@ -203,6 +210,7 @@ defmodule Edgehog.Containers.Container do
       argument :image, Types.Image
       argument :networks, {:array, Types.Network}
       argument :volumes, {:array, Types.Volume}
+      argument :secret_refs, {:array, Types.SecretRef}
       argument :file_mounts, {:array, Types.FileMount}
       argument :device_mappings, {:array, Types.DeviceMapping}
       argument :device_requests, {:array, Types.DeviceRequest}
@@ -210,6 +218,10 @@ defmodule Edgehog.Containers.Container do
       change manage_relationship(:volumes,
                on_no_match: :error,
                on_lookup: {:relate_and_update, :create, :read, [:target]}
+             )
+
+      change manage_relationship(:secret_refs,
+               type: :create
              )
 
       change manage_relationship(:file_mounts,
@@ -256,6 +268,7 @@ defmodule Edgehog.Containers.Container do
       argument :image, Types.Image
       argument :networks, {:array, Types.Network}
       argument :volumes, {:array, Types.Volume}
+      argument :secret_refs, {:array, :map}
       argument :file_mounts, {:array, Types.FileMount}
       argument :device_mappings, {:array, Types.DeviceMapping}
       argument :device_requests, {:array, Types.DeviceRequest}
@@ -265,6 +278,14 @@ defmodule Edgehog.Containers.Container do
                on_lookup: {:relate_and_update, :create, :read, [:target]},
                on_match: {:update_join, :update, [:target]},
                on_missing: :unrelate
+             )
+
+      change manage_relationship(:secret_refs,
+               on_lookup: :ignore,
+               on_no_match: :create,
+               on_match: :update,
+               on_missing: :destroy,
+               use_identities: [:_primary_key, :unique_container_secret]
              )
 
       change manage_relationship(:file_mounts,
@@ -737,6 +758,10 @@ defmodule Edgehog.Containers.Container do
       public? true
     end
 
+    has_many :secret_refs, SecretRef do
+      public? true
+    end
+
     has_many :file_mounts, FileMount do
       public? true
     end
@@ -764,6 +789,7 @@ defmodule Edgehog.Containers.Container do
                relationships: [
                  :image,
                  :container_volumes,
+                 :secret_refs,
                  :networks,
                  :file_mounts,
                  :device_mappings,

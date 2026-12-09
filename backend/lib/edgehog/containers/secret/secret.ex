@@ -81,6 +81,13 @@ defmodule Edgehog.Containers.Secret do
       public? false
       sensitive? true
     end
+
+    calculate :hash,
+              :string,
+              {Edgehog.Containers.Calculations.Hash, fields: [:name, :content]} do
+      allow_nil? false
+      public? true
+    end
   end
 
   postgres do

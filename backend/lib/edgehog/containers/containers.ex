@@ -233,7 +233,8 @@ defmodule Edgehog.Containers do
                                 image: [image_credentials_id: :image_credentials],
                                 networks: [id: :network],
                                 volumes: [id: :volume],
-                                file_mounts: [default_file_id: :file]
+                                file_mounts: [default_file_id: :file],
+                                secret_refs: [secret_id: :secret]
                               ]
       end
 
@@ -245,7 +246,8 @@ defmodule Edgehog.Containers do
                                 image: [image_credentials_id: :image_credentials],
                                 networks: [id: :network],
                                 volumes: [id: :volume],
-                                file_mounts: [default_file_id: :file]
+                                file_mounts: [default_file_id: :file],
+                                secret_refs: [secret_id: :secret]
                               ]
       end
 
@@ -626,5 +628,6 @@ defmodule Edgehog.Containers do
     end
 
     resource Edgehog.Containers.Secret
+    resource Edgehog.Containers.SecretRef
   end
 end
