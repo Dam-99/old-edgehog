@@ -52,7 +52,7 @@ on:
 env:
   REGISTRY: ${{ vars.DOCKER_REGISTRY || 'docker.io' }}
   IMAGE_NAMESPACE: ${{ vars.DOCKER_NAMESPACE || 'edgehogdevicemanager' }}
-  PUBLISH: ${{ inputs.push && github.repository_owner == 'edgehog-device-manager' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' }}
+  PUBLISH: ${{ inputs.push && github.repository_owner == 'secomind' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' }}
 
 jobs:
   docker-build:
