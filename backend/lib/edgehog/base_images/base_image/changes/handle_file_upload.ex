@@ -47,10 +47,17 @@ defmodule Edgehog.BaseImages.BaseImage.Changes.HandleFileUpload do
     {:ok, base_image_collection_id} =
       Ash.Changeset.fetch_argument(changeset, :base_image_collection_id)
 
+    payload_size =
+      case File.stat(file.path) do
+        {:ok, %{size: size}} -> size
+        {:error, _reason} -> nil
+      end
+
     case BucketStorage.store(tenant_id, base_image_collection_id, base_image_version, file) do
       {:ok, file_url} ->
         changeset
         |> Ash.Changeset.force_change_attribute(:url, file_url)
+        |> Ash.Changeset.change_attribute(:size_bytes, payload_size)
         |> Ash.Changeset.put_context(:file_uploaded?, true)
 
       {:error, _reason} ->

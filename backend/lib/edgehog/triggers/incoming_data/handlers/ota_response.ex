@@ -25,6 +25,7 @@ defmodule Edgehog.Triggers.IncomingData.Handlers.OTAResponse do
   @behaviour Ash.Astarte.Triggers.HandlerBehavior
 
   alias Edgehog.OSManagement
+  alias Edgehog.OSManagement.EstimatedEgress
 
   @impl Ash.Astarte.Triggers.HandlerBehavior
   def handle_event(event, _opts, %{tenant: tenant}) do
@@ -39,8 +40,12 @@ defmodule Edgehog.Triggers.IncomingData.Handlers.OTAResponse do
     }
 
     with {:ok, ota_operation} <-
-           OSManagement.fetch_ota_operation(ota_operation_id, tenant: tenant) do
-      OSManagement.update_ota_operation_status(ota_operation, status, status_attrs)
+           OSManagement.fetch_ota_operation(ota_operation_id, tenant: tenant),
+         {:ok, updated_operation} <-
+           OSManagement.update_ota_operation_status(ota_operation, status, status_attrs) do
+      EstimatedEgress.record(ota_operation, updated_operation, :success, tenant)
+
+      {:ok, updated_operation}
     end
   end
 

@@ -89,7 +89,7 @@ defmodule Edgehog.BaseImages.BaseImage do
     end
 
     create :create_fixture do
-      accept [:starting_version_requirement, :version, :url]
+      accept [:starting_version_requirement, :version, :url, :size_bytes]
 
       argument :base_image_collection_id, :id do
         description "The ID of the base image collection this base image will belong to."
@@ -185,6 +185,11 @@ defmodule Edgehog.BaseImages.BaseImage do
       description "The url where the base image can be downloaded."
       public? true
       allow_nil? false
+    end
+
+    attribute :size_bytes, :integer do
+      description "The size of the base image in bytes."
+      constraints min: 0
     end
 
     attribute :description, :map

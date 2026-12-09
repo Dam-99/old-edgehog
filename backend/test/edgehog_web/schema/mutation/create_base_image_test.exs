@@ -21,7 +21,10 @@ defmodule EdgehogWeb.Schema.Mutation.CreateBaseImageTest do
 
   import Edgehog.BaseImagesFixtures
 
+  alias Edgehog.BaseImages.BaseImage
   alias Edgehog.BaseImages.BucketStorage, as: Storage
+
+  require Ash.Query
 
   describe "createBaseImage mutation" do
     setup do
@@ -38,6 +41,7 @@ defmodule EdgehogWeb.Schema.Mutation.CreateBaseImageTest do
       base_image_version = "2.0.0"
 
       file_url = "https://example.com/ota.bin"
+      file_path = "test/support/fixtures/ota_payload.txt"
 
       expect(Storage, :store, fn tenant_id,
                                  base_image_collection_id,
@@ -56,7 +60,7 @@ defmodule EdgehogWeb.Schema.Mutation.CreateBaseImageTest do
           base_image_collection_id: base_image_collection_id,
           version: base_image_version,
           starting_version_requirement: "~> 1.0",
-          file: %Plug.Upload{path: "/tmp/ota.bin", filename: "ota.bin"}
+          file: %Plug.Upload{path: file_path, filename: "ota.bin"}
         )
 
       base_image = extract_result!(result)
@@ -70,6 +74,15 @@ defmodule EdgehogWeb.Schema.Mutation.CreateBaseImageTest do
                  "id" => ^base_image_collection_id
                }
              } = base_image
+
+      collection_id = base_image_collection.id
+
+      stored_base_image =
+        BaseImage
+        |> Ash.Query.filter(base_image_collection_id == ^collection_id and url == ^file_url)
+        |> Ash.read_one!(tenant: tenant)
+
+      assert stored_base_image.size_bytes == 687
     end
 
     test "allows passing localized descriptions", %{tenant: tenant} do

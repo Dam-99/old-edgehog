@@ -73,7 +73,7 @@ defmodule Edgehog.OSManagement.OTAOperation do
     create :create_managed do
       description "Initiates an OTA update with base image's URL"
 
-      accept [:base_image_url, :device_id]
+      accept [:base_image_url, :device_id, :payload_size_bytes]
 
       change Changes.SendUpdateRequest
     end
@@ -186,6 +186,11 @@ defmodule Edgehog.OSManagement.OTAOperation do
       public? true
       description "The URL of the base image being installed on the device"
       allow_nil? false
+    end
+
+    attribute :payload_size_bytes, :integer do
+      description "The size of the OTA payload in bytes."
+      constraints min: 0
     end
 
     attribute :status, Status do

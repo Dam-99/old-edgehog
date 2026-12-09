@@ -32,7 +32,12 @@ defmodule Edgehog.Campaigns.CampaignTarget.Changes.CreateManagedOTAOperation do
     case Ash.Changeset.fetch_argument(changeset, :base_image) do
       {:ok, base_image} ->
         device_id = Ash.Changeset.get_attribute(changeset, :device_id)
-        ota = %{device_id: device_id, base_image_url: base_image.url}
+
+        ota = %{
+          device_id: device_id,
+          base_image_url: base_image.url,
+          payload_size_bytes: base_image.size_bytes
+        }
 
         # TODO: this is not transactional, since if for some reason the database
         # operations fail, we would still have revert the OTA Operation that was

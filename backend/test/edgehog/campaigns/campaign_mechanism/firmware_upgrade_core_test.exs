@@ -666,6 +666,24 @@ defmodule Edgehog.Campaigns.CampaignMechanism.FirmwareUpgradeCoreTest do
     end
   end
 
+  test "propagates base image size to the managed OTA operation", %{tenant: tenant} do
+    base_image = base_image_fixture(tenant: tenant, size_bytes: 1000)
+
+    assert {:ok, target} =
+             [tenant: tenant, mechanism_type: :firmware_upgrade]
+             |> target_fixture()
+             |> Ash.load!(ota_operation: [:status])
+             |> FirmwareUpgradeCore.start_target_update(base_image)
+
+    ota_operation =
+      OSManagement.fetch_ota_operation!(
+        target.ota_operation_id,
+        tenant: tenant
+      )
+
+    assert ota_operation.payload_size_bytes == 1000
+  end
+
   describe "get_target_for_operation!/3" do
     setup %{tenant: tenant} do
       target =

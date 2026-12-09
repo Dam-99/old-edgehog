@@ -28,13 +28,16 @@ defmodule EdgehogWeb.Schema.Mutation.CreateManualOTAOperationTest do
   alias Edgehog.OSManagement.EphemeralImage
   alias Edgehog.OSManagement.OTAOperation
 
+  require Ash.Query
+
   describe "createManualOtaOperation mutation" do
-    test "creates OTA operation (through a image file) with valid data", %{tenant: tenant} do
+    test "creates OTA operation (through an image file) with valid data", %{tenant: tenant} do
       device = device_fixture(tenant: tenant)
       device_id = AshGraphql.Resource.encode_relay_id(device)
       astarte_device_id = device.device_id
 
       base_image_url = "https://example.com/image.bin"
+      file_path = "test/support/fixtures/ota_payload.txt"
 
       expect(EphemeralImage, :upload, fn _, _, _ -> {:ok, base_image_url} end)
 
@@ -47,7 +50,7 @@ defmodule EdgehogWeb.Schema.Mutation.CreateManualOTAOperationTest do
           tenant: tenant,
           device_id: device_id,
           sources: [:file],
-          base_image_file: %Plug.Upload{path: "test/fixtures/image.bin", filename: "image.bin"}
+          base_image_file: %Plug.Upload{path: file_path, filename: "image.bin"}
         )
 
       ota_operation = extract_result!(result)
@@ -61,14 +64,23 @@ defmodule EdgehogWeb.Schema.Mutation.CreateManualOTAOperationTest do
                  "deviceId" => ^astarte_device_id
                }
              } = ota_operation
+
+      device_db_id = device.id
+
+      stored_operation =
+        OTAOperation
+        |> Ash.Query.filter(device_id == ^device_db_id and base_image_url == ^base_image_url)
+        |> Ash.read_one!(tenant: tenant)
+
+      assert stored_operation.payload_size_bytes == 687
     end
 
-    test "creates OTA operation (through a image url) with valid data", %{tenant: tenant} do
+    test "creates OTA operation through an existing base image URL", %{tenant: tenant} do
       device = device_fixture(tenant: tenant)
       device_id = AshGraphql.Resource.encode_relay_id(device)
       astarte_device_id = device.device_id
 
-      base_image = base_image_fixture(tenant: tenant)
+      base_image = base_image_fixture(tenant: tenant, size_bytes: 800)
       base_image_url = base_image.url
 
       expect(OTARequest.V1, :update, fn _client, ^astarte_device_id, _uuid, ^base_image_url ->
@@ -94,6 +106,48 @@ defmodule EdgehogWeb.Schema.Mutation.CreateManualOTAOperationTest do
                  "deviceId" => ^astarte_device_id
                }
              } = ota_operation
+
+      device_db_id = device.id
+
+      stored_operation =
+        OTAOperation
+        |> Ash.Query.filter(device_id == ^device_db_id and base_image_url == ^base_image_url)
+        |> Ash.read_one!(tenant: tenant)
+
+      assert stored_operation.payload_size_bytes == 800
+    end
+
+    test "does not assign a payload size to external image URLs", %{tenant: tenant} do
+      device = device_fixture(tenant: tenant)
+      device_id = AshGraphql.Resource.encode_relay_id(device)
+      astarte_device_id = device.device_id
+
+      base_image_url = "https://external.example.com/firmware.bin"
+
+      expect(OTARequest.V1, :update, fn _client, ^astarte_device_id, _uuid, ^base_image_url ->
+        :ok
+      end)
+
+      result =
+        create_ota_operation_mutation(
+          tenant: tenant,
+          device_id: device_id,
+          sources: [:url],
+          base_image_url: base_image_url
+        )
+
+      ota_operation = extract_result!(result)
+
+      assert ota_operation["baseImageUrl"] == base_image_url
+
+      device_db_id = device.id
+
+      stored_operation =
+        OTAOperation
+        |> Ash.Query.filter(device_id == ^device_db_id and base_image_url == ^base_image_url)
+        |> Ash.read_one!(tenant: tenant)
+
+      assert is_nil(stored_operation.payload_size_bytes)
     end
 
     test "fails with non-existing device id", %{tenant: tenant} do

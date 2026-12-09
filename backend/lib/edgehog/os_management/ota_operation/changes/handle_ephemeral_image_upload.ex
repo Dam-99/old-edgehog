@@ -1,7 +1,7 @@
 #
 # This file is part of Edgehog.
 #
-# Copyright 2024 SECO Mind Srl
+# Copyright 2024 - 2026 SECO Mind Srl
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,7 +22,10 @@ defmodule Edgehog.OSManagement.OTAOperation.Changes.HandleEphemeralImageUpload d
   @moduledoc false
   use Ash.Resource.Change
 
+  alias Edgehog.BaseImages.BaseImage
   alias Edgehog.OSManagement.EphemeralImage
+
+  require Ash.Query
 
   @ephemeral_image_module Application.compile_env(
                             :edgehog,
@@ -33,8 +36,11 @@ defmodule Edgehog.OSManagement.OTAOperation.Changes.HandleEphemeralImageUpload d
   @impl Ash.Resource.Change
   def change(%Ash.Changeset{valid?: false} = changeset, _opts, _context), do: changeset
 
-  def change(%Ash.Changeset{arguments: %{base_image_url: url}} = changeset, _opts, _context),
-    do: Ash.Changeset.change_attribute(changeset, :base_image_url, url)
+  def change(%Ash.Changeset{arguments: %{base_image_url: url}} = changeset, _opts, _context) do
+    changeset
+    |> Ash.Changeset.change_attribute(:base_image_url, url)
+    |> Ash.Changeset.before_transaction(&resolve_payload_size(&1, url))
+  end
 
   def change(changeset, _opts, _context) do
     case Ash.Changeset.fetch_argument(changeset, :base_image_file) do
@@ -48,15 +54,34 @@ defmodule Edgehog.OSManagement.OTAOperation.Changes.HandleEphemeralImageUpload d
     end
   end
 
+  defp resolve_payload_size(changeset, url) do
+    query = Ash.Query.filter(BaseImage, url == ^url)
+
+    case Ash.read_one(query, tenant: changeset.to_tenant) do
+      {:ok, %BaseImage{size_bytes: size}} ->
+        Ash.Changeset.force_change_attribute(changeset, :payload_size_bytes, size)
+
+      _ ->
+        changeset
+    end
+  end
+
   defp upload_file(changeset, file) do
     # We use to_tenant since that always contains the tenant_id
     tenant_id = changeset.to_tenant
     ota_operation_id = Ash.Changeset.get_attribute(changeset, :id)
 
+    payload_size =
+      case File.stat(file.path) do
+        {:ok, %{size: size}} -> size
+        {:error, _reason} -> nil
+      end
+
     case @ephemeral_image_module.upload(tenant_id, ota_operation_id, file) do
       {:ok, file_url} ->
         changeset
         |> Ash.Changeset.force_change_attribute(:base_image_url, file_url)
+        |> Ash.Changeset.change_attribute(:payload_size_bytes, payload_size)
         |> Ash.Changeset.put_context(:base_image_uploaded?, true)
 
       {:error, _reason} ->
