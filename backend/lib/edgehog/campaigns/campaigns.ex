@@ -92,6 +92,9 @@ defmodule Edgehog.Campaigns do
                                       file_binds: [
                                         file_id: :file,
                                         file_mount_id: :container_file_mount
+                                      ],
+                                      network_options: [
+                                        network_id: :network
                                       ]
                                     ]
                                   ],
@@ -106,6 +109,9 @@ defmodule Edgehog.Campaigns do
                                       file_binds: [
                                         file_id: :file,
                                         file_mount_id: :container_file_mount
+                                      ],
+                                      network_options: [
+                                        network_id: :network
                                       ]
                                     ]
                                   ],
@@ -135,6 +141,9 @@ defmodule Edgehog.Campaigns do
                                   file_binds: [
                                     file_id: :file,
                                     file_mount_id: :container_file_mount
+                                  ],
+                                  network_options: [
+                                    network_id: :network
                                   ]
                                 ],
                                 file_id: :file

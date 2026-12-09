@@ -38,7 +38,20 @@ defmodule Edgehog.Containers.Network.Deployment do
   end
 
   actions do
-    defaults [:read, :destroy, create: [:network_id, :device_id, :state]]
+    defaults [
+      :read,
+      :destroy,
+      create: [:network_id, :device_id, :state],
+      update: [
+        :status,
+        :status_ipam_subnets,
+        :status_ipam_ips_in_use,
+        :status_ipam_dynamic_ips_available,
+        :ipam_config_subnets,
+        :ipam_config_ip_ranges,
+        :ipam_config_gateways
+      ]
+    ]
 
     create :deploy do
       description """
@@ -117,6 +130,35 @@ defmodule Edgehog.Containers.Network.Deployment do
         one_of: [:created, :sent, :available, :unavailable, :error]
       ],
       public?: true
+
+    attribute :status, :atom do
+      constraints one_of: [:received, :missing, :present, :error]
+      public? true
+    end
+
+    attribute :status_ipam_subnets, {:array, :string} do
+      public? true
+    end
+
+    attribute :status_ipam_ips_in_use, {:array, :integer} do
+      public? true
+    end
+
+    attribute :status_ipam_dynamic_ips_available, {:array, :integer} do
+      public? true
+    end
+
+    attribute :ipam_config_subnets, {:array, :string} do
+      public? true
+    end
+
+    attribute :ipam_config_ip_ranges, {:array, :string} do
+      public? true
+    end
+
+    attribute :ipam_config_gateways, {:array, :string} do
+      public? true
+    end
 
     timestamps()
   end

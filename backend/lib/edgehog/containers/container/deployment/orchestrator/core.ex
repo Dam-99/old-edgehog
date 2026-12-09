@@ -32,6 +32,8 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
   alias Edgehog.Containers.FileBind.Provisioner, as: FileBindProvisioner
   alias Edgehog.Containers.Image
   alias Edgehog.Containers.Network
+  alias Edgehog.Containers.NetworkOption
+  alias Edgehog.Containers.NetworkOption.Provisioner, as: NetworkOptionProvisioner
   alias Edgehog.Containers.Volume
 
   require Logger
@@ -54,7 +56,8 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
       :device_mapping_deployments,
       :device_request_deployments,
       :file_binds,
-      :env_files
+      :env_files,
+      :network_options
     ]
 
     with {:ok, container_deployment} <- Ash.load(container_deployment, to_load, tenant: tenant) do
@@ -68,6 +71,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
       device_request_deployments = Map.get(container_deployment, :device_request_deployments, [])
       file_binds = Map.get(container_deployment, :file_binds, [])
       env_files = Map.get(container_deployment, :env_files, [])
+      network_options = Map.get(container_deployment, :network_options, [])
 
       {:ok,
        state
@@ -78,7 +82,8 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
        |> Map.put(:device_mapping_deployments, device_mapping_deployments)
        |> Map.put(:device_request_deployments, device_request_deployments)
        |> Map.put(:file_binds, file_binds)
-       |> Map.put(:env_files, env_files)}
+       |> Map.put(:env_files, env_files)
+       |> Map.put(:network_options, network_options)}
     end
   end
 
@@ -116,6 +121,11 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
       |> Map.fetch!(:env_files_to_provision)
       |> Enum.empty?()
 
+    network_options_ready =
+      state
+      |> Map.fetch!(:network_options_to_provision)
+      |> Enum.empty?()
+
     image_ready and
       container_ready and
       volumes_ready and
@@ -123,7 +133,8 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
       device_mappings_ready and
       device_requests_ready and
       file_binds_ready and
-      env_files_ready
+      env_files_ready and
+      network_options_ready
   end
 
   @doc """
@@ -266,6 +277,24 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     Map.update!(state, :env_files_to_provision, remove_matching_env_file)
   end
 
+  @doc """
+  Removes a network option from the list of network options that need to be
+  provisioned.
+
+  The list of network options to be provisioned is expected to be a list of network
+  options in the key `:network_options_to_provision` into the state.
+
+  Example:
+  if id matches option2
+
+  (id, %{network_options_to_provision: [option1, option2, option3, ...]}) -> %{network_options_to_provision: [option1, option3, ...]}
+  """
+  def network_option_ready(id, state) do
+    id_matches = &(&1.id == id)
+
+    Map.update!(state, :network_options_to_provision, &Enum.reject(&1, id_matches))
+  end
+
   def provision(state) do
     state
     |> provision_image()
@@ -275,6 +304,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     |> provision_device_requests()
     |> provision_file_binds()
     |> provision_env_files()
+    |> provision_network_options()
     |> provision_container()
   end
 
@@ -551,6 +581,43 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
 
         state
         |> Map.put(:env_file_provisioning, :failed)
+        |> Map.put(:provisioning_failed, true)
+    end
+  end
+
+  defp provision_network_options(state) do
+    new_state = Map.put(state, :network_options_to_provision, [])
+
+    new_state
+    |> Map.get(:network_options, [])
+    |> Enum.reduce(new_state, &provision_network_option/2)
+  end
+
+  defp provision_network_option(%NetworkOption{} = network_option, state) do
+    %{
+      deployment: deployment,
+      tenant: tenant
+    } = state
+
+    %{id: id} = network_option
+
+    Phoenix.PubSub.subscribe(
+      Edgehog.PubSub,
+      NetworkOptionProvisioner.Core.topic(network_option)
+    )
+
+    case NetworkOptionProvisioner.provision(network_option, tenant,
+           deployment: deployment,
+           mode: state.mode
+         ) do
+      {:ok, _pid} ->
+        Map.update(state, :network_options_to_provision, [], &[network_option | &1])
+
+      {:error, reason} ->
+        log_provisioner_start_failed("network_option", id, reason)
+
+        state
+        |> Map.put(:network_option_provisioning, :failed)
         |> Map.put(:provisioning_failed, true)
     end
   end

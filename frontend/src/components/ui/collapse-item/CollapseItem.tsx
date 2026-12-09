@@ -90,7 +90,9 @@ const CollapseHeaderButton = ({
 type CollapseItemProps = {
   title: React.ReactNode;
   children: React.ReactNode;
+  // TODO: Support other positions relative to the header.
   rightContent?: React.ReactNode;
+  bottomContent?: React.ReactNode;
   caretPosition?: "left" | "right" | "end";
   open: boolean;
   onToggle: () => void;
@@ -105,6 +107,7 @@ const CollapseItem = ({
   title,
   children,
   rightContent,
+  bottomContent,
   caretPosition,
   open,
   onToggle,
@@ -165,6 +168,8 @@ const CollapseItem = ({
           </div>
         )}
       </CollapseHeaderButton>
+
+      {bottomContent}
 
       <Collapse in={open} onEntered={handleScrollIntoView}>
         <div className={contentClassName}>{children}</div>

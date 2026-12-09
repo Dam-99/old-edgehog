@@ -129,6 +129,10 @@ defmodule Edgehog.Devices do
         action: :send_create_env_file_request,
         args: [:env_file, :deployment]
 
+      define :send_create_network_options_request,
+        action: :send_create_network_options_request,
+        args: [:network_option, :deployment]
+
       define :send_create_deployment_request,
         action: :send_create_deployment_request,
         args: [:deployment]

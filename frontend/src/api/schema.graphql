@@ -1361,7 +1361,28 @@ input FileBindSpecInput {
   deviceFileId: ID
 }
 
+input NetworkOptionSpecInput {
+  networkId: ID!
+  macAddress: String
+  links: [String!]
+  linkLocalIps: [String!]
+  ipv6Gateway: String
+  ipv6Address: String
+  ipv4Address: String
+  ipPrefixLen: Int
+  ipAddress: String
+  gwPriority: Int
+  globalIpv6PrefixLen: Int
+  globalIpv6Address: String
+  gateway: String
+  driverOptValues: [String!]
+  driverOptKeys: [String!]
+  dnsNames: [String!]
+  aliases: [String!]
+}
+
 input DeploymentConfigSpecInput {
+  networkOptions: [NetworkOptionSpecInput]
   fileBinds: [FileBindSpecInput]
   envStrategy: String
   envFiles: [EnvFileSpecInput]
@@ -1384,7 +1405,28 @@ type FileBindSpec {
   deviceFileId: ID
 }
 
+type NetworkOptionSpec {
+  networkId: ID!
+  macAddress: String
+  links: [String!]
+  linkLocalIps: [String!]
+  ipv6Gateway: String
+  ipv6Address: String
+  ipv4Address: String
+  ipPrefixLen: Int
+  ipAddress: String
+  gwPriority: Int
+  globalIpv6PrefixLen: Int
+  globalIpv6Address: String
+  gateway: String
+  driverOptValues: [String!]
+  driverOptKeys: [String!]
+  dnsNames: [String!]
+  aliases: [String!]
+}
+
 type DeploymentConfigSpec {
+  networkOptions: [NetworkOptionSpec]
   fileBinds: [FileBindSpec]
   envStrategy: String
   envFiles: [EnvFileSpec]
@@ -2097,6 +2139,356 @@ input AllowedRegistrySortInput {
 type AllowedRegistry implements Node {
   id: ID!
   registry: String!
+}
+
+enum NetworkOptionSortField {
+  ID
+  IPV4_ADDRESS
+  IPV6_ADDRESS
+  MAC_ADDRESS
+  GW_PRIORITY
+  GATEWAY
+  IP_ADDRESS
+  IP_PREFIX_LEN
+  IPV6_GATEWAY
+  GLOBAL_IPV6_ADDRESS
+  GLOBAL_IPV6_PREFIX_LEN
+  STATE
+  LAST_MESSAGE
+  IS_READY
+}
+
+input NetworkOptionFilterIsReady {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean!]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
+}
+
+input NetworkOptionFilterLastMessage {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input NetworkOptionFilterState {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String!]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+}
+
+input NetworkOptionFilterGlobalIpv6PrefixLen {
+  isNil: Boolean
+  eq: Int
+  notEq: Int
+  in: [Int]
+  lessThan: Int
+  greaterThan: Int
+  lessThanOrEqual: Int
+  greaterThanOrEqual: Int
+  isDistinctFrom: Int
+  isNotDistinctFrom: Int
+}
+
+input NetworkOptionFilterGlobalIpv6Address {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input NetworkOptionFilterIpv6Gateway {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input NetworkOptionFilterIpPrefixLen {
+  isNil: Boolean
+  eq: Int
+  notEq: Int
+  in: [Int]
+  lessThan: Int
+  greaterThan: Int
+  lessThanOrEqual: Int
+  greaterThanOrEqual: Int
+  isDistinctFrom: Int
+  isNotDistinctFrom: Int
+}
+
+input NetworkOptionFilterIpAddress {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input NetworkOptionFilterGateway {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input NetworkOptionFilterGwPriority {
+  isNil: Boolean
+  eq: Int
+  notEq: Int
+  in: [Int]
+  lessThan: Int
+  greaterThan: Int
+  lessThanOrEqual: Int
+  greaterThanOrEqual: Int
+  isDistinctFrom: Int
+  isNotDistinctFrom: Int
+}
+
+input NetworkOptionFilterMacAddress {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input NetworkOptionFilterIpv6Address {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input NetworkOptionFilterIpv4Address {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input NetworkOptionFilterId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input NetworkOptionFilterInput {
+  and: [NetworkOptionFilterInput!]
+
+  or: [NetworkOptionFilterInput!]
+
+  not: [NetworkOptionFilterInput!]
+
+  id: NetworkOptionFilterId
+
+  "IPv4 address for the endpoint's IPAM configuration."
+  ipv4Address: NetworkOptionFilterIpv4Address
+
+  "IPv6 address for the endpoint's IPAM configuration."
+  ipv6Address: NetworkOptionFilterIpv6Address
+
+  "MAC address for the endpoint on this network."
+  macAddress: NetworkOptionFilterMacAddress
+
+  "Determines which endpoint will provide the default gateway for a container."
+  gwPriority: NetworkOptionFilterGwPriority
+
+  "Gateway address for this network."
+  gateway: NetworkOptionFilterGateway
+
+  "IPv4 address."
+  ipAddress: NetworkOptionFilterIpAddress
+
+  "Mask length of the IPv4 address."
+  ipPrefixLen: NetworkOptionFilterIpPrefixLen
+
+  "IPv6 gateway address."
+  ipv6Gateway: NetworkOptionFilterIpv6Gateway
+
+  "Global IPv6 address."
+  globalIpv6Address: NetworkOptionFilterGlobalIpv6Address
+
+  "Mask length of the global IPv6 address."
+  globalIpv6PrefixLen: NetworkOptionFilterGlobalIpv6PrefixLen
+
+  "The provisioning state of the network options on the device."
+  state: NetworkOptionFilterState
+
+  lastMessage: NetworkOptionFilterLastMessage
+
+  isReady: NetworkOptionFilterIsReady
+}
+
+input NetworkOptionSortInput {
+  order: SortOrder
+  field: NetworkOptionSortField!
+}
+
+type NetworkOption {
+  id: ID!
+
+  "IPv4 address for the endpoint's IPAM configuration."
+  ipv4Address: String
+
+  "IPv6 address for the endpoint's IPAM configuration."
+  ipv6Address: String
+
+  "List of link-local IP addresses for the endpoint's IPAM configuration."
+  linkLocalIps: [String!]
+
+  "List of links for the endpoint."
+  links: [String!]
+
+  "MAC address for the endpoint on this network."
+  macAddress: String
+
+  "List of network aliases for the endpoint."
+  aliases: [String!]
+
+  "Keys for the mapping of driver options and values."
+  driverOptKeys: [String!]
+
+  "Values for the mapping of driver options and keys."
+  driverOptValues: [String!]
+
+  "Determines which endpoint will provide the default gateway for a container."
+  gwPriority: Int
+
+  "Gateway address for this network."
+  gateway: String
+
+  "IPv4 address."
+  ipAddress: String
+
+  "Mask length of the IPv4 address."
+  ipPrefixLen: Int
+
+  "IPv6 gateway address."
+  ipv6Gateway: String
+
+  "Global IPv6 address."
+  globalIpv6Address: String
+
+  "Mask length of the global IPv6 address."
+  globalIpv6PrefixLen: Int
+
+  "List of DNS names for the endpoint."
+  dnsNames: [String!]
+
+  "The provisioning state of the network options on the device."
+  state: String!
+
+  lastMessage: String
+
+  isReady: Boolean
 }
 
 "The result of the :mark_env_file_as_uploaded mutation"
@@ -3842,6 +4234,7 @@ type Volume implements Node {
 enum NetworkDeploymentSortField {
   ID
   STATE
+  STATUS
   NETWORK_ID
   IS_READY
 }
@@ -3893,6 +4286,19 @@ input NetworkDeploymentFilterNetworkId {
   isNotDistinctFrom: ID
 }
 
+input NetworkDeploymentFilterStatus {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+}
+
 input NetworkDeploymentFilterState {
   isNil: Boolean
   eq: String
@@ -3925,6 +4331,7 @@ input NetworkDeploymentFilterInput {
   not: [NetworkDeploymentFilterInput!]
   id: NetworkDeploymentFilterId
   state: NetworkDeploymentFilterState
+  status: NetworkDeploymentFilterStatus
   networkId: NetworkDeploymentFilterNetworkId
   network: NetworkFilterInput
   containerDeployments: ContainerDeploymentFilterInput
@@ -3940,6 +4347,20 @@ type NetworkDeployment {
   id: ID!
 
   state: String
+
+  status: String
+
+  statusIpamSubnets: [String!]
+
+  statusIpamIpsInUse: [Int!]
+
+  statusIpamDynamicIpsAvailable: [Int!]
+
+  ipamConfigSubnets: [String!]
+
+  ipamConfigIpRanges: [String!]
+
+  ipamConfigGateways: [String!]
 
   networkId: ID
 
@@ -5471,6 +5892,8 @@ input ContainerDeploymentFilterInput {
   fileBinds: FileBindFilterInput
 
   envFiles: EnvFileFilterInput
+
+  networkOptions: NetworkOptionFilterInput
 }
 
 input ContainerDeploymentSortInput {
@@ -5620,6 +6043,20 @@ type ContainerDeployment {
     "The number of records to skip."
     offset: Int
   ): [EnvFile!]!
+
+  networkOptions(
+    "How to sort the records in the response"
+    sort: [NetworkOptionSortInput]
+
+    "A filter to limit the results"
+    filter: NetworkOptionFilterInput
+
+    "The number of records to return."
+    limit: Int
+
+    "The number of records to skip."
+    offset: Int
+  ): [NetworkOption!]!
 
   isReady: Boolean
 
@@ -8410,6 +8847,8 @@ type Device implements Node {
   availableFileBinds: [FileBindStatus!]
 
   availableEnvFiles: [EnvFileStatus!]
+
+  availableNetworkOptions: [NetworkOptionStatus!]
 
   batteryStatus: [BatterySlot!]
 
@@ -12832,6 +13271,21 @@ type VolumeStatus {
   created: Boolean
 }
 
+"The status of a network on the device."
+enum AvailableNetworkStatus {
+  "The network request has been received by the device."
+  RECEIVED
+
+  "The network is missing on the device."
+  MISSING
+
+  "The network is present on the device."
+  PRESENT
+
+  "An error occurred while creating or managing the network."
+  ERROR
+}
+
 "Describe the available networks on the device."
 type NetworkStatus {
   "The network id."
@@ -12839,6 +13293,27 @@ type NetworkStatus {
 
   "Whether the network has been created."
   created: Boolean
+
+  "The status of the network on the device."
+  status: AvailableNetworkStatus
+
+  "List of subnets defined in the network's IPAM status, as reported by Docker."
+  statusIpamSubnets: [String]
+
+  "Number of IP addresses currently in use or reserved within each subnet."
+  statusIpamIpsInUse: [Int]
+
+  "Number of IP addresses available for dynamic allocation within each subnet's IP range."
+  statusIpamDynamicIpsAvailable: [Int]
+
+  "List of subnets configured in the Docker network's IPAM settings."
+  ipamConfigSubnets: [String]
+
+  "List of IP ranges configured for dynamic address allocation."
+  ipamConfigIpRanges: [String]
+
+  "List of gateway addresses configured for each subnet."
+  ipamConfigGateways: [String]
 }
 
 "Describe the available device mappings on the device."
@@ -12884,4 +13359,22 @@ type FileBindStatus {
 type EnvFileStatus {
   "The env file id."
   id: String
+}
+
+"The status of network options on the device."
+enum AvailableNetworkOptionStatus {
+  "The network options are present on the device."
+  PRESENT
+
+  "An error occurred while applying the network options."
+  ERROR
+}
+
+"Describe the available network options on the device."
+type NetworkOptionStatus {
+  "The network options id."
+  id: String
+
+  "The network options status."
+  status: AvailableNetworkOptionStatus
 }

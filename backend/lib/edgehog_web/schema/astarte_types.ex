@@ -245,6 +245,14 @@ defmodule EdgehogWeb.Schema.AstarteTypes do
     field :created, :boolean
   end
 
+  @desc "The status of a network on the device."
+  enum :available_network_status do
+    value :received, description: "The network request has been received by the device."
+    value :missing, description: "The network is missing on the device."
+    value :present, description: "The network is present on the device."
+    value :error, description: "An error occurred while creating or managing the network."
+  end
+
   @desc "Describe the available networks on the device."
   object :network_status do
     @desc "The network id."
@@ -252,6 +260,27 @@ defmodule EdgehogWeb.Schema.AstarteTypes do
 
     @desc "Whether the network has been created."
     field :created, :boolean
+
+    @desc "The status of the network on the device."
+    field :status, :available_network_status
+
+    @desc "List of subnets defined in the network's IPAM status, as reported by Docker."
+    field :status_ipam_subnets, list_of(:string)
+
+    @desc "Number of IP addresses currently in use or reserved within each subnet."
+    field :status_ipam_ips_in_use, list_of(:integer)
+
+    @desc "Number of IP addresses available for dynamic allocation within each subnet's IP range."
+    field :status_ipam_dynamic_ips_available, list_of(:integer)
+
+    @desc "List of subnets configured in the Docker network's IPAM settings."
+    field :ipam_config_subnets, list_of(:string)
+
+    @desc "List of IP ranges configured for dynamic address allocation."
+    field :ipam_config_ip_ranges, list_of(:string)
+
+    @desc "List of gateway addresses configured for each subnet."
+    field :ipam_config_gateways, list_of(:string)
   end
 
   @desc "Describe the available device mappings on the device."
@@ -297,5 +326,20 @@ defmodule EdgehogWeb.Schema.AstarteTypes do
   object :env_file_status do
     @desc "The env file id."
     field :id, :string
+  end
+
+  @desc "The status of network options on the device."
+  enum :available_network_option_status do
+    value :present, description: "The network options are present on the device."
+    value :error, description: "An error occurred while applying the network options."
+  end
+
+  @desc "Describe the available network options on the device."
+  object :network_option_status do
+    @desc "The network options id."
+    field :id, :string
+
+    @desc "The network options status."
+    field :status, :available_network_option_status
   end
 end

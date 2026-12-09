@@ -62,6 +62,13 @@ import FileMountInput, {
   PendingUploadData,
 } from "@/components/apps/containers/file-mount-input/FileMountInput";
 import MonacoJsonEditor from "@/components/ui/monaco-json-editor/MonacoJsonEditor";
+import NetworkOptionInput from "@/components/apps/containers/network-option-input/NetworkOptionInput";
+import {
+  areNetworkOptionFormsValid,
+  emptyNetworkOptionFormData,
+  networkOptionsFromFormData,
+} from "@/lib/network-options";
+import type { NetworkOptionFormData } from "@/forms/validation";
 
 const GET_APPLICATIONS_WITH_RELEASES_QUERY = graphql`
   query InstallApplicationModal_GetApplicationsWithReleases_Query(
@@ -115,6 +122,14 @@ const GET_APPLICATIONS_WITH_RELEASES_QUERY = graphql`
                     node {
                       id
                       name
+                      networks(first: 250) {
+                        edges {
+                          node {
+                            id
+                            label
+                          }
+                        }
+                      }
                       fileMounts(first: 250) {
                         edges {
                           node {
@@ -282,6 +297,11 @@ const InstallApplicationModal = ({
   const envFileInputRefs = useRef<Record<string, EnvFileInputRef | null>>({});
   const [envSectionOpen, setEnvSectionOpen] = useState<boolean>(false);
   const [mountsSectionOpen, setMountsSectionOpen] = useState<boolean>(false);
+  const [networkOptions, setNetworkOptions] = useState<
+    Record<string, Record<string, NetworkOptionFormData>>
+  >({});
+  const [networkOptionsSectionOpen, setNetworkOptionsSectionOpen] =
+    useState<boolean>(false);
 
   const data =
     useLazyLoadQuery<InstallApplicationModal_GetApplicationsWithReleases_Query>(
@@ -410,6 +430,10 @@ const InstallApplicationModal = ({
     return selectedReleaseNode.containers.edges.map(({ node: container }) => ({
       id: container.id,
       name: container.name,
+      networks:
+        container.networks?.edges
+          ?.map((edge) => edge?.node)
+          .filter((node): node is NonNullable<typeof node> => !!node) ?? [],
       mounts:
         container.fileMounts?.edges
           ?.map((edge) => edge?.node)
@@ -420,6 +444,27 @@ const InstallApplicationModal = ({
   const containersWithMounts = useMemo(() => {
     return releaseContainers.filter((c) => c.mounts.length > 0);
   }, [releaseContainers]);
+
+  const containersWithNetworks = useMemo(() => {
+    return releaseContainers.filter((c) => c.networks.length > 0);
+  }, [releaseContainers]);
+
+  const networkOptionForms = useMemo(
+    () =>
+      containersWithNetworks.flatMap((container) =>
+        container.networks.map(
+          (network) =>
+            networkOptions[container.id]?.[network.id] ??
+            emptyNetworkOptionFormData(network.id),
+        ),
+      ),
+    [containersWithNetworks, networkOptions],
+  );
+
+  const allNetworkOptionsValid = useMemo(
+    () => areNetworkOptionFormsValid(networkOptionForms),
+    [networkOptionForms],
+  );
 
   // Deploy is blocked when any override-mode container holds invalid JSON.
   const allEnvJsonValid = useMemo(() => {
@@ -579,6 +624,8 @@ const InstallApplicationModal = ({
     setEnvModes({});
     setEnvStrategies({});
     setEnvJsons({});
+    setNetworkOptions({});
+    setNetworkOptionsSectionOpen(false);
     setEnvSectionOpen(false);
     setMountsSectionOpen(false);
   };
@@ -602,8 +649,10 @@ const InstallApplicationModal = ({
     setEnvModes({});
     setEnvStrategies({});
     setEnvJsons({});
+    setNetworkOptions({});
 
     setMountsSectionOpen(hasRequiredMountsWithoutDefault);
+    setNetworkOptionsSectionOpen(false);
     setEnvSectionOpen(false);
   };
 
@@ -613,6 +662,8 @@ const InstallApplicationModal = ({
     setEnvModes({});
     setEnvStrategies({});
     setEnvJsons({});
+    setNetworkOptions({});
+    setNetworkOptionsSectionOpen(false);
     setEnvSectionOpen(false);
     setMountsSectionOpen(false);
   }, [reset]);
@@ -638,6 +689,11 @@ const InstallApplicationModal = ({
 
     if (!allEnvJsonValid) {
       setEnvSectionOpen(true);
+      return;
+    }
+
+    if (!allNetworkOptionsValid) {
+      setNetworkOptionsSectionOpen(true);
       return;
     }
 
@@ -723,11 +779,16 @@ const InstallApplicationModal = ({
             envModes[container.id] === "file"
               ? envFileSpecs[container.id]
               : undefined;
+          const networkOptionSpecs = networkOptionsFromFormData(
+            Object.values(networkOptions[container.id] ?? {}),
+          );
+          const hasNetworkOptions = networkOptionSpecs.length > 0;
 
           if (
             !hasBinds &&
             !hasEnv &&
             !envFileSpec &&
+            !hasNetworkOptions &&
             containerStrategy === "merge"
           ) {
             return null;
@@ -739,6 +800,9 @@ const InstallApplicationModal = ({
             ...(hasEnv ? { env: containerEnv } : {}),
             ...(hasBinds ? { fileBinds: binds } : {}),
             ...(envFileSpec ? { envFiles: [envFileSpec] } : {}),
+            ...(hasNetworkOptions
+              ? { networkOptions: networkOptionSpecs }
+              : {}),
           };
         })
         .filter((c): c is NonNullable<typeof c> => !!c);
@@ -902,6 +966,8 @@ const InstallApplicationModal = ({
     selectedRelease,
     allRequiredMountsConfigured,
     allEnvJsonValid,
+    allNetworkOptionsValid,
+    networkOptions,
     containersWithMounts,
     releaseContainers,
     envModes,
@@ -1218,6 +1284,68 @@ const InstallApplicationModal = ({
               </div>
             )}
 
+            {containersWithNetworks.length > 0 && (
+              <div>
+                <CollapseItem
+                  title={
+                    <FormattedMessage
+                      id="components.apps.releases.install-application-modal.InstallApplicationModal.networkOptionsTitle"
+                      defaultMessage="Network Options configuration"
+                    />
+                  }
+                  open={networkOptionsSectionOpen}
+                  onToggle={() => setNetworkOptionsSectionOpen((prev) => !prev)}
+                  caretPosition="right"
+                  headerClassName="fw-semibold ps-0 border-0"
+                  contentClassName="pt-2"
+                >
+                  <div
+                    className="d-flex flex-column gap-3 overflow-auto pe-1 pb-5"
+                    style={{ maxHeight: "55vh" }}
+                  >
+                    {containersWithNetworks.map((container) => (
+                      <div
+                        key={container.id}
+                        className="border rounded p-3 bg-light"
+                        data-testid={`container-network-options-${container.id}`}
+                      >
+                        <div className="fw-bold mb-2 small text-secondary">
+                          <FormattedMessage
+                            id="components.apps.releases.install-application-modal.InstallApplicationModal.containerLabel"
+                            defaultMessage="Container: {containerName}"
+                            values={{ containerName: container.name }}
+                          />
+                        </div>
+
+                        <div className="d-flex flex-column gap-2">
+                          {container.networks.map((network) => (
+                            <NetworkOptionInput
+                              key={network.id}
+                              id={`network-option-${container.id}-${network.id}`}
+                              networkLabel={network.label}
+                              value={
+                                networkOptions[container.id]?.[network.id] ??
+                                emptyNetworkOptionFormData(network.id)
+                              }
+                              onChange={(value) =>
+                                setNetworkOptions((prev) => ({
+                                  ...prev,
+                                  [container.id]: {
+                                    ...(prev[container.id] ?? {}),
+                                    [network.id]: value,
+                                  },
+                                }))
+                              }
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CollapseItem>
+              </div>
+            )}
+
             {containersWithMounts.length > 0 && (
               <div className="mt-2 pt-2 border-top">
                 <CollapseItem
@@ -1319,6 +1447,7 @@ const InstallApplicationModal = ({
               !selectedRelease ||
               !allRequiredMountsConfigured ||
               !allEnvJsonValid ||
+              !allNetworkOptionsValid ||
               isSubmitting ||
               isDeploying
             }

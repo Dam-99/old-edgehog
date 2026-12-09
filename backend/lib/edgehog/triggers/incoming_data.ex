@@ -29,6 +29,7 @@ defmodule Edgehog.Triggers.IncomingData do
   alias Edgehog.Triggers.IncomingData.Handlers.AvailableEnvFiles
   alias Edgehog.Triggers.IncomingData.Handlers.AvailableFileBinds
   alias Edgehog.Triggers.IncomingData.Handlers.AvailableImages
+  alias Edgehog.Triggers.IncomingData.Handlers.AvailableNetworkOptions
   alias Edgehog.Triggers.IncomingData.Handlers.AvailableNetworks
   alias Edgehog.Triggers.IncomingData.Handlers.AvailableVolumes
   alias Edgehog.Triggers.IncomingData.Handlers.ContainerEvent
@@ -53,6 +54,10 @@ defmodule Edgehog.Triggers.IncomingData do
 
     handler AvailableNetworks do
       filter interface: "io.edgehog.devicemanager.apps.AvailableNetworks"
+    end
+
+    handler AvailableNetworkOptions do
+      filter interface: "io.edgehog.devicemanager.apps.AvailableNetworkOptions"
     end
 
     handler AvailableVolumes do

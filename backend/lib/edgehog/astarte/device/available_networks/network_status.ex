@@ -1,7 +1,7 @@
 #
 # This file is part of Edgehog.
 #
-# Copyright 2024 SECO Mind Srl
+# Copyright 2024 - 2026 SECO Mind Srl
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,11 +23,25 @@ defmodule Edgehog.Astarte.Device.AvailableNetworks.NetworkStatus do
   @enforce_keys [:id, :created]
   defstruct [
     :id,
-    :created
+    :created,
+    :status,
+    :status_ipam_subnets,
+    :status_ipam_ips_in_use,
+    :status_ipam_dynamic_ips_available,
+    :ipam_config_subnets,
+    :ipam_config_ip_ranges,
+    :ipam_config_gateways
   ]
 
   @type t() :: %__MODULE__{
           id: String.t(),
-          created: boolean()
+          created: boolean() | nil,
+          status: :received | :missing | :present | :error | nil,
+          status_ipam_subnets: list(String.t()) | nil,
+          status_ipam_ips_in_use: list(integer()) | nil,
+          status_ipam_dynamic_ips_available: list(integer()) | nil,
+          ipam_config_subnets: list(String.t()) | nil,
+          ipam_config_ip_ranges: list(String.t()) | nil,
+          ipam_config_gateways: list(String.t()) | nil
         }
 end

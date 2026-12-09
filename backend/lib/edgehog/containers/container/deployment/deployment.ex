@@ -79,6 +79,7 @@ defmodule Edgehog.Containers.Container.Deployment do
 
       argument :file_binds, {:array, Types.FileBind}
       argument :env_files, {:array, Types.EnvFile}
+      argument :network_options, {:array, Types.NetworkOption}
 
       validate Validations.RequiredMountsHaveBinds
       validate Validations.EnvOrEnvFile
@@ -88,6 +89,7 @@ defmodule Edgehog.Containers.Container.Deployment do
       change manage_relationship(:device, type: :append)
       change Changes.ResolveEnv
       change Changes.RelateEnvFiles
+      change Changes.RelateNetworkOptions
       change Changes.DeployImage
       change Changes.DeployNetworks
       change Changes.DeployVolumes
@@ -320,6 +322,11 @@ defmodule Edgehog.Containers.Container.Deployment do
     end
 
     has_many :env_files, Edgehog.Containers.EnvFile do
+      destination_attribute :container_deployment_id
+      public? true
+    end
+
+    has_many :network_options, Edgehog.Containers.NetworkOption do
       destination_attribute :container_deployment_id
       public? true
     end

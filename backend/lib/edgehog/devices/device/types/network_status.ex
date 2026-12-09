@@ -1,7 +1,7 @@
 #
 # This file is part of Edgehog.
 #
-# Copyright 2024 SECO Mind Srl
+# Copyright 2024 - 2026 SECO Mind Srl
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,5 +22,5 @@ defmodule Edgehog.Devices.Device.Types.NetworkStatus do
   @moduledoc false
   use Edgehog.Devices.Device.Types.AstarteInterfaceValue,
     value_id: :network_status,
-    value_struct: Edgehog.Astarte.Devices.AvailableNetworks.NetworkStatus
+    value_struct: Edgehog.Astarte.Device.AvailableNetworks.NetworkStatus
 end

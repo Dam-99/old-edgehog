@@ -34,6 +34,7 @@ defmodule Edgehog.Devices.DeviceTest do
   alias Edgehog.Containers.FileBind
   alias Edgehog.Containers.Image
   alias Edgehog.Containers.Network
+  alias Edgehog.Containers.NetworkOption
   alias Edgehog.Containers.Release.Deployment
   alias Edgehog.Containers.Volume
   alias Edgehog.Devices.Device
@@ -70,7 +71,7 @@ defmodule Edgehog.Devices.DeviceTest do
     end
 
     test "successfully deletes all related deployment records also", context do
-      %{tenant: tenant, container: container} = context
+      %{tenant: tenant, container: container, network: network} = context
 
       device = device_fixture(tenant: tenant)
 
@@ -105,6 +106,14 @@ defmodule Edgehog.Devices.DeviceTest do
         )
         |> Ash.create()
 
+      network_option =
+        network_option_fixture(
+          tenant: tenant,
+          container_deployment: container_deployment,
+          device_id: device.id,
+          network: network
+        )
+
       container_deployment =
         Ash.load!(
           container_deployment,
@@ -135,6 +144,7 @@ defmodule Edgehog.Devices.DeviceTest do
       assert entry_exists?(DeviceRequest.Deployment, device_request_deployment.id, tenant)
       assert entry_exists?(FileBind, file_bind.id, tenant)
       assert entry_exists?(EnvFile, env_file.id, tenant)
+      assert entry_exists?(NetworkOption, network_option.id, tenant)
 
       # Destroy the device
       assert :ok = Ash.destroy(device)
@@ -150,6 +160,7 @@ defmodule Edgehog.Devices.DeviceTest do
       refute entry_exists?(DeviceRequest.Deployment, device_request_deployment.id, tenant)
       refute entry_exists?(FileBind, file_bind.id, tenant)
       refute entry_exists?(EnvFile, env_file.id, tenant)
+      refute entry_exists?(NetworkOption, network_option.id, tenant)
     end
   end
 

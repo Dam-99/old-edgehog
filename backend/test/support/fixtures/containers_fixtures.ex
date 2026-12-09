@@ -236,6 +236,43 @@ defmodule Edgehog.ContainersFixtures do
     Ash.create!(Network, params, tenant: tenant)
   end
 
+  @doc """
+  Generate a %Edgehog.Containers.NetworkOption{}.
+  """
+  def network_option_fixture(opts \\ []) do
+    {tenant, opts} = Keyword.pop!(opts, :tenant)
+    {state, opts} = Keyword.pop(opts, :state, :created)
+
+    {container_deployment, opts} =
+      Keyword.pop_lazy(opts, :container_deployment, fn ->
+        container_deployment_fixture(tenant: tenant)
+      end)
+
+    {device_id, opts} =
+      Keyword.pop_lazy(opts, :device_id, fn -> container_deployment.device_id end)
+
+    {network, opts} =
+      Keyword.pop_lazy(opts, :network, fn -> network_fixture(tenant: tenant) end)
+
+    network_id =
+      case network do
+        %Network{id: id} -> id
+        id when is_binary(id) -> id
+      end
+
+    params =
+      Enum.into(opts, %{
+        container_deployment_id: container_deployment.id,
+        device_id: device_id,
+        network_id: network_id,
+        state: state
+      })
+
+    Edgehog.Containers.NetworkOption
+    |> Ash.Changeset.for_create(:create_fixture, params, tenant: tenant)
+    |> Ash.create!(tenant: tenant)
+  end
+
   def image_fixture(opts \\ []) do
     {tenant, opts} = Keyword.pop!(opts, :tenant)
 
@@ -646,7 +683,8 @@ defmodule Edgehog.ContainersFixtures do
             :volume_deployments,
             :network_deployments,
             :device_mapping_deployments,
-            :device_request_deployments
+            :device_request_deployments,
+            :network_options
           ]
         ],
         tenant: tenant
@@ -658,6 +696,8 @@ defmodule Edgehog.ContainersFixtures do
 
       Ash.bulk_update!(cd.volume_deployments, :set_state, %{state: :available}, tenant: tenant)
       Ash.bulk_update!(cd.network_deployments, :set_state, %{state: :available}, tenant: tenant)
+
+      Ash.bulk_update!(cd.network_options, :set_state, %{state: :available}, tenant: tenant)
 
       Ash.bulk_update!(
         cd.device_mapping_deployments,

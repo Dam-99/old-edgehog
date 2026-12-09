@@ -669,7 +669,16 @@ defmodule EdgehogWeb.Schema.Query.DeviceTest do
       device_id: device_id
     } do
       expect(Edgehog.Astarte.Device.AvailableNetworks, :get, fn _client, ^device_id ->
-        {:ok, available_networks_fixture()}
+        {:ok,
+         available_networks_fixture(
+           status: :present,
+           status_ipam_subnets: ["172.18.0.0/16"],
+           status_ipam_ips_in_use: [2],
+           status_ipam_dynamic_ips_available: [65_532],
+           ipam_config_subnets: ["172.18.0.0/16"],
+           ipam_config_ip_ranges: ["172.18.1.0/24"],
+           ipam_config_gateways: ["172.18.0.1"]
+         ) ++ available_networks_fixture(id: "2", created: false)}
       end)
 
       document = """
@@ -678,17 +687,46 @@ defmodule EdgehogWeb.Schema.Query.DeviceTest do
           availableNetworks {
             id
             created
+            status
+            statusIpamSubnets
+            statusIpamIpsInUse
+            statusIpamDynamicIpsAvailable
+            ipamConfigSubnets
+            ipamConfigIpRanges
+            ipamConfigGateways
           }
         }
       }
       """
 
-      assert %{"availableNetworks" => [network]} =
+      assert %{"availableNetworks" => [first_network, second_network]} =
                [document: document, tenant: tenant, id: id]
                |> device_query()
                |> extract_result!()
 
-      assert network["created"]
+      assert %{
+               "id" => "1",
+               "created" => true,
+               "status" => "PRESENT",
+               "statusIpamSubnets" => ["172.18.0.0/16"],
+               "statusIpamIpsInUse" => [2],
+               "statusIpamDynamicIpsAvailable" => [65_532],
+               "ipamConfigSubnets" => ["172.18.0.0/16"],
+               "ipamConfigIpRanges" => ["172.18.1.0/24"],
+               "ipamConfigGateways" => ["172.18.0.1"]
+             } = first_network
+
+      assert %{
+               "id" => "2",
+               "created" => false,
+               "status" => nil,
+               "statusIpamSubnets" => nil,
+               "statusIpamIpsInUse" => nil,
+               "statusIpamDynamicIpsAvailable" => nil,
+               "ipamConfigSubnets" => nil,
+               "ipamConfigIpRanges" => nil,
+               "ipamConfigGateways" => nil
+             } = second_network
     end
 
     test "can read available deployments on the device", %{

@@ -42,7 +42,8 @@ defmodule Edgehog.Containers.Container.Deployment.Calculations.Ready do
       device_mapping_deployments: :is_ready,
       device_request_deployments: :is_ready,
       file_binds: :is_ready,
-      env_files: :is_ready
+      env_files: :is_ready,
+      network_options: :is_ready
     ]
 
   @impl Calculation
@@ -69,6 +70,9 @@ defmodule Edgehog.Containers.Container.Deployment.Calculations.Ready do
 
     env_files? = deployment.env_files |> Enum.map(& &1.is_ready) |> Enum.all?()
 
+    network_options? =
+      deployment.network_options |> Enum.map(& &1.is_ready) |> Enum.all?()
+
     self and
       image_deployment? and
       volume_deployments? and
@@ -76,6 +80,7 @@ defmodule Edgehog.Containers.Container.Deployment.Calculations.Ready do
       device_mapping_deployments? and
       device_request_deployments? and
       file_binds? and
-      env_files?
+      env_files? and
+      network_options?
   end
 end

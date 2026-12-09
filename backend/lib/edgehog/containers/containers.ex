@@ -280,6 +280,9 @@ defmodule Edgehog.Containers do
                                   env_files: [
                                     device_file_id: :device_file,
                                     file_download_request_id: :file_download_request
+                                  ],
+                                  network_options: [
+                                    network_id: :network
                                   ]
                                 ]
                               ]
@@ -303,6 +306,9 @@ defmodule Edgehog.Containers do
                                   env_files: [
                                     device_file_id: :device_file,
                                     file_download_request_id: :file_download_request
+                                  ],
+                                  network_options: [
+                                    network_id: :network
                                   ]
                                 ]
                               ]
@@ -424,6 +430,7 @@ defmodule Edgehog.Containers do
       define :mark_network_deployment_as_available, action: :mark_as_available
       define :mark_network_deployment_as_unavailable, action: :mark_as_unavailable
       define :mark_network_deployment_as_errored, action: :mark_as_errored, args: [:message]
+      define :update_network_deployment, action: :update
     end
 
     resource Edgehog.Containers.ContainerDeploymentNetworkDeployment
@@ -529,6 +536,15 @@ defmodule Edgehog.Containers do
       define :mark_env_file_as_unavailable, action: :mark_as_unavailable
       define :mark_env_file_as_errored, action: :mark_as_errored, args: [:message]
       define :destroy_env_file, action: :destroy
+    end
+
+    resource Edgehog.Containers.NetworkOption do
+      define :fetch_network_option, action: :read, get_by: [:id]
+      define :mark_network_option_as_sent, action: :mark_as_sent
+      define :mark_network_option_as_available, action: :mark_as_available
+      define :mark_network_option_as_unavailable, action: :mark_as_unavailable
+      define :mark_network_option_as_errored, action: :mark_as_errored, args: [:message]
+      define :destroy_network_option, action: :destroy
     end
 
     resource Edgehog.Containers.AllowedRegistry

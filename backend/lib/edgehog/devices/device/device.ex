@@ -486,6 +486,24 @@ defmodule Edgehog.Devices.Device do
       manual ManualActions.SendCreateEnvFile
     end
 
+    update :send_create_network_options_request do
+      description "Send a create network options request to the device."
+
+      argument :network_option, :struct do
+        constraints instance_of: Edgehog.Containers.NetworkOption
+        description "The network options to create."
+        allow_nil? false
+      end
+
+      argument :deployment, :struct do
+        constraints instance_of: Deployment
+        description "The deployment in which these network options are used."
+        allow_nil? false
+      end
+
+      manual ManualActions.SendCreateNetworkOptions
+    end
+
     update :send_release_command do
       description "Sends a command for the given application release."
 
@@ -720,6 +738,11 @@ defmodule Edgehog.Devices.Device do
     calculate :available_env_files, {:array, Types.EnvFileStatus} do
       public? true
       calculation {Calculations.AstarteInterfaceValue, value_id: :available_env_files}
+    end
+
+    calculate :available_network_options, {:array, Types.NetworkOptionStatus} do
+      public? true
+      calculation {Calculations.AstarteInterfaceValue, value_id: :available_network_options}
     end
 
     calculate :battery_status, {:array, BatterySlot} do

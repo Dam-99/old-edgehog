@@ -55,6 +55,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator do
   alias Edgehog.Containers.FileBind
   alias Edgehog.Containers.Image
   alias Edgehog.Containers.Network
+  alias Edgehog.Containers.NetworkOption
   alias Edgehog.Containers.Telemetry
   alias Edgehog.Containers.Volume
 
@@ -277,6 +278,13 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator do
   @impl GenServer
   def handle_info({:ready, %EnvFile{id: id}}, state) do
     new_state = Core.env_file_ready(id, state)
+
+    {:noreply, new_state, {:continue, :maybe_ready}}
+  end
+
+  @impl GenServer
+  def handle_info({:ready, %NetworkOption{id: id}}, state) do
+    new_state = Core.network_option_ready(id, state)
 
     {:noreply, new_state, {:continue, :maybe_ready}}
   end

@@ -83,6 +83,30 @@ const messages = defineMessages({
     id: "forms.validation.json.expectedObject",
     defaultMessage: "Expected an object with key-value pairs",
   },
+  networkOptionDriverOptions: {
+    id: "forms.validation.networkOption.driverOptions",
+    defaultMessage: "Provide a value for every driver option key.",
+  },
+  ipv4Address: {
+    id: "forms.validation.ipv4Address",
+    defaultMessage: "Must be a valid IPv4 address.",
+  },
+  ipv6Address: {
+    id: "forms.validation.ipv6Address",
+    defaultMessage: "Must be a valid IPv6 address.",
+  },
+  ipAddress: {
+    id: "forms.validation.ipAddress",
+    defaultMessage: "Must be a valid IPv4 or IPv6 address.",
+  },
+  macAddress: {
+    id: "forms.validation.macAddress",
+    defaultMessage: "Must be a valid MAC address.",
+  },
+  dnsName: {
+    id: "forms.validation.dnsName",
+    defaultMessage: "Must be a valid DNS name.",
+  },
   portBindingsFormat: {
     id: "forms.validation.portBindings.format",
     defaultMessage:
@@ -319,6 +343,43 @@ const isNotNested = (value: Array<KeyValueMaybeNested>): boolean => {
       v === null || ["number", "boolean", "string"].includes(typeof v),
   );
 };
+
+const isValidIPv4 = (host: string): boolean => {
+  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return false;
+  const parts = host.split(".");
+  return parts.every((p) => {
+    const num = Number(p);
+    return num >= 0 && num <= 255;
+  });
+};
+
+const isValidIPv6 = (host: string): boolean => {
+  const clean =
+    host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+  const ipv6Regex =
+    /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$/;
+  return ipv6Regex.test(clean);
+};
+
+const isValidDomain = (host: string): boolean => {
+  if (host.length > 253) return false;
+  const labels = host.split(".");
+  const labelRegex = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
+  return labels.every(
+    (label) =>
+      label.length >= 1 && label.length <= 63 && labelRegex.test(label),
+  );
+};
+
+const isValidRegistryHost = (host: string): boolean => {
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+    return isValidIPv4(host);
+  }
+  if (host.includes(":")) {
+    return isValidIPv6(host);
+  }
+  return isValidDomain(host);
+};
 const requiredNumber = z.number({
   error: (iss) =>
     iss.input === undefined ? messages.required.id : messages.number.id,
@@ -384,6 +445,29 @@ const nullableTrimString = z
   .string()
   .trim()
   .transform((val) => val || undefined);
+
+// TODO: Use in all IPv4 address fields.
+const ipv4Address = z.ipv4(messages.ipv4Address.id);
+
+// TODO: Use in all IPv6 address fields.
+const ipv6Address = z.ipv6(messages.ipv6Address.id);
+
+// TODO: Use in all IP address fields.
+const ipAddress = z.union([ipv4Address, ipv6Address], {
+  error: messages.ipAddress.id,
+});
+
+// TODO: Use in all MAC address fields.
+const macAddress = z.mac(messages.macAddress.id);
+
+// TODO: Use in all DNS name fields.
+const dnsName = z.hostname(messages.dnsName.id);
+
+// TODO: Use in all IPv4 prefix length fields.
+const ipv4PrefixLen = z.number().int().min(0).max(32);
+
+// TODO: Use in all IPv6 prefix length fields.
+const ipv6PrefixLen = z.number().int().min(0).max(128);
 
 const imageTagRegex = /^[\w][\w.-]{0,127}$/;
 const imageDigestRegex =
@@ -588,43 +672,6 @@ const imageCredentialUpdateSchema = z.object({
 type ImageCredentialUpdateFormData = z.infer<
   typeof imageCredentialUpdateSchema
 >;
-
-const isValidIPv4 = (host: string): boolean => {
-  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return false;
-  const parts = host.split(".");
-  return parts.every((p) => {
-    const num = Number(p);
-    return num >= 0 && num <= 255;
-  });
-};
-
-const isValidIPv6 = (host: string): boolean => {
-  const clean =
-    host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
-  const ipv6Regex =
-    /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$/;
-  return ipv6Regex.test(clean);
-};
-
-const isValidDomain = (host: string): boolean => {
-  if (host.length > 253) return false;
-  const labels = host.split(".");
-  const labelRegex = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
-  return labels.every(
-    (label) =>
-      label.length >= 1 && label.length <= 63 && labelRegex.test(label),
-  );
-};
-
-const isValidRegistryHost = (host: string): boolean => {
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
-    return isValidIPv4(host);
-  }
-  if (host.includes(":")) {
-    return isValidIPv6(host);
-  }
-  return isValidDomain(host);
-};
 
 const allowedRegistrySchema = z.object({
   registry: z
@@ -1318,6 +1365,47 @@ const envJsonSchema = z
     }));
   });
 
+const networkOptionSchema = z
+  .object({
+    networkId: z.string().trim().min(1),
+    ipv4Address: ipv4Address.optional(),
+    ipv6Address: ipv6Address.optional(),
+    linkLocalIps: z.array(ipAddress),
+    links: z.array(z.string().trim()),
+    macAddress: macAddress.optional(),
+    aliases: z.array(dnsName),
+    driverOptions: z.array(
+      z.object({
+        key: z.string().trim(),
+        value: z.string().trim(),
+      }),
+    ),
+    gwPriority: z.int().optional(),
+    gateway: ipv4Address.optional(),
+    ipAddress: ipv4Address.optional(),
+    ipPrefixLen: ipv4PrefixLen.optional(),
+    ipv6Gateway: ipv6Address.optional(),
+    globalIpv6Address: ipv6Address.optional(),
+    globalIpv6PrefixLen: ipv6PrefixLen.optional(),
+    dnsNames: z.array(dnsName),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.driverOptions.some(
+        ({ key, value }) => Boolean(key) !== Boolean(value),
+      )
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["driverOptions"],
+        message: messages.networkOptionDriverOptions.id,
+      });
+    }
+  });
+
+type NetworkOptionFormValues = z.infer<typeof networkOptionSchema>;
+type NetworkOptionFormData = NetworkOptionFormValues & { enabled: boolean };
+
 const deviceMappingsSchema = z.array(
   z.object({
     pathInContainer: z.string().trim().min(1),
@@ -1644,6 +1732,7 @@ export type {
   EditDeploymentCampaignFormData,
   InstallApplicationFormData,
   UpgradeDeploymentFormData,
+  NetworkOptionFormData,
   UpdateCampaignFormData,
   EditUpdateCampaignFormData,
   FileDownloadCampaignFormData,
@@ -1693,6 +1782,7 @@ export {
   installApplicationSchema,
   upgradeDeploymentSchema,
   envJsonSchema,
+  networkOptionSchema,
   updateCampaignSchema,
   editUpdateCampaignSchema,
   fileDownloadCampaignSchema,

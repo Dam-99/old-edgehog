@@ -117,6 +117,101 @@ defmodule EdgehogWeb.Schema.Mutation.DeployReleaseTest do
     assert file_bind.file_mount.mountpoint == file_mount.mountpoint
   end
 
+  test "deployRelease creates network options from configs", %{tenant: tenant} do
+    network = network_fixture(tenant: tenant)
+
+    container =
+      [tenant: tenant, networks: [network]]
+      |> container_fixture()
+      |> Ash.load!(:networks)
+
+    device = device_fixture(tenant: tenant)
+
+    release =
+      release_fixture(
+        tenant: tenant,
+        container_ids: [container.id]
+      )
+
+    expect(Deployment.Orchestrator, :conduct, fn _, _ -> :ok end)
+
+    result =
+      [
+        tenant: tenant,
+        release_id: AshGraphql.Resource.encode_relay_id(release),
+        device_id: AshGraphql.Resource.encode_relay_id(device),
+        configs: [
+          %{
+            "containerId" => AshGraphql.Resource.encode_relay_id(container),
+            "networkOptions" => [
+              %{
+                "networkId" => AshGraphql.Resource.encode_relay_id(network),
+                "ipv4Address" => "10.0.0.2/24",
+                "dnsNames" => ["1.1.1.1"]
+              }
+            ]
+          }
+        ]
+      ]
+      |> deploy_release_mutation()
+      |> extract_result!()
+
+    assert %{"id" => deployment_id} = result
+
+    {:ok, %{id: decoded_id}} =
+      AshGraphql.Resource.decode_relay_id(deployment_id)
+
+    deployment =
+      Edgehog.Containers.Release.Deployment
+      |> Ash.get!(decoded_id, tenant: tenant)
+      |> Ash.load!([container_deployments: [network_options: [:network]]], tenant: tenant)
+
+    [container_deployment] = deployment.container_deployments
+    assert length(container_deployment.network_options) == 1
+
+    [network_option] = container_deployment.network_options
+    assert network_option.network_id != network.id
+    assert network_option.network.label == network.label
+    assert network_option.ipv4_address == "10.0.0.2/24"
+    assert network_option.dns_names == ["1.1.1.1"]
+    assert network_option.container_deployment_id == container_deployment.id
+    assert network_option.device_id == device.id
+    assert network_option.state == :created
+  end
+
+  test "deployRelease returns an error when a configured network is not attached to the container",
+       %{tenant: tenant} do
+    container = container_fixture(tenant: tenant)
+    network = network_fixture(tenant: tenant)
+    device = device_fixture(tenant: tenant)
+
+    release =
+      release_fixture(
+        tenant: tenant,
+        container_ids: [container.id]
+      )
+
+    error =
+      [
+        tenant: tenant,
+        release_id: AshGraphql.Resource.encode_relay_id(release),
+        device_id: AshGraphql.Resource.encode_relay_id(device),
+        configs: [
+          %{
+            "containerId" => AshGraphql.Resource.encode_relay_id(container),
+            "networkOptions" => [
+              %{"networkId" => AshGraphql.Resource.encode_relay_id(network)}
+            ]
+          }
+        ]
+      ]
+      |> deploy_release_mutation()
+      |> extract_error!()
+
+    assert error.message =~ "is not attached to the container"
+    assert error.fields == [:network_options]
+  end
+
   test "deployRelease returns an error when a required mount has no bind", %{
     tenant: tenant
   } do

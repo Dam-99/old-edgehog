@@ -38,7 +38,9 @@ defmodule Edgehog.Containers.Release.Deployment.Changes.Relate do
     release_id = Ash.Changeset.get_attribute(changeset, :release_id)
     configs = Ash.Changeset.get_argument(changeset, :configs)
 
-    release = Ash.get!(Release, release_id, load: [containers: [:file_mounts]], tenant: tenant)
+    release =
+      Ash.get!(Release, release_id, load: [containers: [:networks, :file_mounts]], tenant: tenant)
+
     device = Ash.get!(Device, device_id, tenant: tenant)
 
     case copy_release(release, tenant) do
@@ -67,7 +69,7 @@ defmodule Edgehog.Containers.Release.Deployment.Changes.Relate do
   defp copy_release(release, tenant) do
     Release
     |> Ash.Changeset.for_create(:copy, %{release: release}, tenant: tenant)
-    |> Ash.create(load: [containers: [:file_mounts]], tenant: tenant)
+    |> Ash.create(load: [containers: [:networks, :file_mounts]], tenant: tenant)
   end
 
   defp remap_configs(configs, orig_containers, copied_containers) do
@@ -76,40 +78,74 @@ defmodule Edgehog.Containers.Release.Deployment.Changes.Relate do
         {to_string(copied.source_container_id || copied.id), copied}
       end)
 
-    container_map =
-      Map.new(orig_containers, fn orig ->
-        {to_string(orig.id), Map.fetch!(copied_by_source_id, to_string(orig.id))}
-      end)
-
-    file_mount_map =
-      Enum.reduce(orig_containers, %{}, fn orig, acc ->
-        copied = Map.fetch!(container_map, to_string(orig.id))
-        copied_mounts_by_mp = Map.new(copied.file_mounts || [], &{&1.mountpoint, &1.id})
-
-        Enum.reduce(orig.file_mounts || [], acc, fn fm, inner_acc ->
-          Map.put(inner_acc, to_string(fm.id), Map.fetch!(copied_mounts_by_mp, fm.mountpoint))
-        end)
-      end)
+    container_map = build_container_map(orig_containers, copied_by_source_id)
+    file_mount_map = build_file_mount_map(orig_containers, container_map)
+    network_map = build_network_map(orig_containers, container_map)
 
     Enum.map(configs || [], fn entry ->
-      orig_cid = to_string(config_value(entry, :container_id))
-
-      case Map.fetch(container_map, orig_cid) do
-        {:ok, copied_container} ->
-          file_binds =
-            entry
-            |> config_value(:file_binds)
-            |> List.wrap()
-            |> Enum.map(&remap_file_bind(&1, file_mount_map))
-
-          entry
-          |> Map.put(:container_id, copied_container.id)
-          |> Map.put(:file_binds, file_binds)
-
-        :error ->
-          entry
-      end
+      remap_config_entry(entry, container_map, file_mount_map, network_map)
     end)
+  end
+
+  defp build_container_map(orig_containers, copied_by_source_id) do
+    Map.new(orig_containers, fn orig ->
+      orig_id = to_string(orig.id)
+      {orig_id, Map.fetch!(copied_by_source_id, orig_id)}
+    end)
+  end
+
+  defp build_file_mount_map(orig_containers, container_map) do
+    Enum.reduce(orig_containers, %{}, fn orig, acc ->
+      copied = Map.fetch!(container_map, to_string(orig.id))
+      copied_mounts_by_mp = Map.new(copied.file_mounts || [], &{&1.mountpoint, &1.id})
+
+      Enum.reduce(orig.file_mounts || [], acc, fn file_mount, inner_acc ->
+        copied_mount_id = Map.fetch!(copied_mounts_by_mp, file_mount.mountpoint)
+
+        Map.put(inner_acc, to_string(file_mount.id), copied_mount_id)
+      end)
+    end)
+  end
+
+  defp build_network_map(orig_containers, container_map) do
+    Enum.reduce(orig_containers, %{}, fn orig, acc ->
+      copied = Map.fetch!(container_map, to_string(orig.id))
+
+      copied_networks_by_source_id =
+        Map.new(copied.networks || [], &{to_string(&1.source_network_id || &1.id), &1.id})
+
+      Enum.reduce(orig.networks || [], acc, fn network, inner_acc ->
+        copied_network_id =
+          Map.fetch!(copied_networks_by_source_id, to_string(network.id))
+
+        Map.put(inner_acc, to_string(network.id), copied_network_id)
+      end)
+    end)
+  end
+
+  defp remap_config_entry(entry, container_map, file_mount_map, network_map) do
+    case Map.fetch(container_map, to_string(config_value(entry, :container_id))) do
+      {:ok, copied_container} ->
+        file_binds =
+          entry
+          |> config_value(:file_binds)
+          |> List.wrap()
+          |> Enum.map(&remap_file_bind(&1, file_mount_map))
+
+        network_options =
+          entry
+          |> config_value(:network_options)
+          |> List.wrap()
+          |> Enum.map(&remap_network_option(&1, network_map))
+
+        entry
+        |> Map.put(:container_id, copied_container.id)
+        |> Map.put(:file_binds, file_binds)
+        |> Map.put(:network_options, network_options)
+
+      :error ->
+        entry
+    end
   end
 
   defp remap_file_bind(bind, file_mount_map) do
@@ -118,6 +154,15 @@ defmodule Edgehog.Containers.Release.Deployment.Changes.Relate do
     case Map.fetch(file_mount_map, orig_fm_id) do
       {:ok, copied_fm_id} -> Map.put(bind, :file_mount_id, copied_fm_id)
       :error -> bind
+    end
+  end
+
+  defp remap_network_option(network_option, network_map) do
+    orig_network_id = to_string(config_value(network_option, :network_id))
+
+    case Map.fetch(network_map, orig_network_id) do
+      {:ok, copied_network_id} -> Map.put(network_option, :network_id, copied_network_id)
+      :error -> network_option
     end
   end
 
@@ -138,7 +183,8 @@ defmodule Edgehog.Containers.Release.Deployment.Changes.Relate do
       env: config_value(config, :env),
       env_strategy: config_value(config, :env_strategy),
       file_binds: config_value(config, :file_binds) || [],
-      env_files: config_value(config, :env_files) || []
+      env_files: config_value(config, :env_files) || [],
+      network_options: config_value(config, :network_options) || []
     }
   end
 

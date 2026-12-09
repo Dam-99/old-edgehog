@@ -60,9 +60,16 @@ import {
   deploymentCampaignSchema,
   DeploymentCampaignFormData,
   envJsonSchema,
+  type NetworkOptionFormData,
 } from "@/forms/validation";
+import {
+  areNetworkOptionFormsValid,
+  emptyNetworkOptionFormData,
+  networkOptionsFromFormData,
+} from "@/lib/network-options";
 import DatePicker from "@/components/ui/date-picker/DatePicker";
 import SelectFormField from "@/forms/SelectFormFIeld";
+import NetworkOptionInput from "@/components/apps/containers/network-option-input/NetworkOptionInput";
 
 const CAMPAIGN_APPLICATION_OPTIONS_FRAGMENT = graphql`
   fragment CreateDeploymentCampaign_ApplicationOptionsFragment on RootQueryType
@@ -83,6 +90,14 @@ const CAMPAIGN_APPLICATION_OPTIONS_FRAGMENT = graphql`
                     node {
                       id
                       name
+                      networks(first: 250) {
+                        edges {
+                          node {
+                            id
+                            label
+                          }
+                        }
+                      }
                       fileMounts(first: 250) {
                         edges {
                           node {
@@ -155,12 +170,21 @@ type ContainerRecord = ConnectionNode<ReleaseRecord["containers"]>;
 
 type ContainerFileMountRecord = ConnectionNode<ContainerRecord["fileMounts"]>;
 
+type ContainerNetworkRecord = ConnectionNode<ContainerRecord["networks"]>;
+
 const getContainerMounts = (
   container: ContainerRecord,
 ): ContainerFileMountRecord[] =>
   container.fileMounts?.edges
     ?.map((edge) => edge?.node)
     .filter((node): node is ContainerFileMountRecord => node != null) ?? [];
+
+const getContainerNetworks = (
+  container: ContainerRecord,
+): ContainerNetworkRecord[] =>
+  container.networks?.edges
+    ?.map((edge) => edge?.node)
+    .filter((node): node is ContainerNetworkRecord => node != null) ?? [];
 
 type ChannelRecord = NonNullable<
   NonNullable<
@@ -345,6 +369,11 @@ const CreateDeploymentCampaignForm = ({
   const [environmentSectionOpen, setEnvironmentSectionOpen] =
     useState<boolean>(false);
   const [mountsSectionOpen, setMountsSectionOpen] = useState<boolean>(false);
+  const [networkOptions, setNetworkOptions] = useState<
+    Record<string, Record<string, NetworkOptionFormData>>
+  >({});
+  const [networkOptionsSectionOpen, setNetworkOptionsSectionOpen] =
+    useState<boolean>(false);
 
   const selectedApp = useWatch({ control, name: "application" });
   const selectedRelease = useWatch({ control, name: "release" });
@@ -356,6 +385,7 @@ const CreateDeploymentCampaignForm = ({
     OPERATION_TYPES_WITH_CONFIGS.includes(selectedOperationType);
 
   const supportsEnvironmentConfiguration = supportsFileMounts;
+  const supportsNetworkOptions = supportsFileMounts;
 
   // An upgrade configures the release being upgraded to, so file mounts and
   // environment settings must describe the target release's containers. Every
@@ -486,6 +516,20 @@ const CreateDeploymentCampaignForm = ({
       .filter((container) => container.mounts.length > 0);
   }, [releaseContainers, supportsFileMounts]);
 
+  const containersWithNetworks = useMemo(() => {
+    if (!supportsNetworkOptions) {
+      return [];
+    }
+
+    return releaseContainers
+      .map((container) => ({
+        id: container.id,
+        name: container.name,
+        networks: getContainerNetworks(container),
+      }))
+      .filter((container) => container.networks.length > 0);
+  }, [releaseContainers, supportsNetworkOptions]);
+
   const allEnvJsonValid = useMemo(() => {
     if (!supportsEnvironmentConfiguration) {
       return true;
@@ -497,6 +541,26 @@ const CreateDeploymentCampaignForm = ({
         envJsonSchema.safeParse(envJsons[container.id] || "{}").success,
     );
   }, [releaseContainers, envModes, envJsons, supportsEnvironmentConfiguration]);
+
+  const networkOptionForms = useMemo(
+    () =>
+      containersWithNetworks.flatMap((container) =>
+        container.networks.map(
+          (network) =>
+            networkOptions[container.id]?.[network.id] ??
+            emptyNetworkOptionFormData(network.id),
+        ),
+      ),
+    [containersWithNetworks, networkOptions],
+  );
+
+  const allNetworkOptionsValid = useMemo(() => {
+    if (!supportsNetworkOptions) {
+      return true;
+    }
+
+    return areNetworkOptionFormsValid(networkOptionForms);
+  }, [networkOptionForms, supportsNetworkOptions]);
 
   // A default file already satisfies a required mount, exactly like it does
   // server-side, so it never counts as missing.
@@ -563,6 +627,11 @@ const CreateDeploymentCampaignForm = ({
     setEnvironmentSectionOpen(false);
   }, []);
 
+  const resetNetworkConfiguration = useCallback(() => {
+    setNetworkOptions({});
+    setNetworkOptionsSectionOpen(false);
+  }, []);
+
   const onFormSubmit = (data: DeploymentCampaignFormData) => {
     // The submit button is disabled while required mounts are unconfigured,
     // but a disabled button does not stop react-hook-form from submitting
@@ -574,6 +643,11 @@ const CreateDeploymentCampaignForm = ({
     }
 
     if (!allEnvJsonValid) {
+      return;
+    }
+
+    if (!allNetworkOptionsValid) {
+      setNetworkOptionsSectionOpen(true);
       return;
     }
 
@@ -592,9 +666,13 @@ const CreateDeploymentCampaignForm = ({
 
         const hasEnv = !!containerEnv && containerEnv.length > 0;
         const hasFileBinds = fileBinds.length > 0;
+        const networkOptionSpecs = networkOptionsFromFormData(
+          Object.values(networkOptions[container.id] ?? {}),
+        );
+        const hasNetworkOptions = networkOptionSpecs.length > 0;
         const envStrategy = envStrategies[container.id] || "merge";
 
-        if (!hasEnv && !hasFileBinds) {
+        if (!hasEnv && !hasFileBinds && !hasNetworkOptions) {
           return null;
         }
 
@@ -603,6 +681,7 @@ const CreateDeploymentCampaignForm = ({
           envStrategy,
           ...(hasEnv ? { env: containerEnv } : {}),
           ...(hasFileBinds ? { fileBinds } : {}),
+          ...(hasNetworkOptions ? { networkOptions: networkOptionSpecs } : {}),
         };
       })
       .filter((config): config is DeploymentConfigSpecInput => config !== null);
@@ -692,6 +771,7 @@ const CreateDeploymentCampaignForm = ({
               resetField("targetRelease");
               resetMountBindings();
               resetEnvironmentConfiguration();
+              resetNetworkConfiguration();
             }}
           />
           <FormFeedback feedback={errors.application?.id?.message} />
@@ -724,6 +804,7 @@ const CreateDeploymentCampaignForm = ({
                         resetField("targetRelease");
                         resetMountBindings();
                         resetEnvironmentConfiguration();
+                        resetNetworkConfiguration();
                         onChange(release);
                       },
                     }}
@@ -771,6 +852,7 @@ const CreateDeploymentCampaignForm = ({
                         onChange: (release) => {
                           resetMountBindings();
                           resetEnvironmentConfiguration();
+                          resetNetworkConfiguration();
                           onChange(release);
                         },
                       }}
@@ -947,6 +1029,70 @@ const CreateDeploymentCampaignForm = ({
                     </div>
                   );
                 })}
+              </div>
+            </CollapseItem>
+          </div>
+        )}
+
+        {supportsNetworkOptions && containersWithNetworks.length > 0 && (
+          <div
+            className="ps-3"
+            data-testid="deployment-campaign-network-options"
+          >
+            <CollapseItem
+              open={networkOptionsSectionOpen}
+              onToggle={() =>
+                setNetworkOptionsSectionOpen((current) => !current)
+              }
+              caretPosition="right"
+              headerClassName="fw-medium ps-0 border-0"
+              contentClassName="pt-2 ps-2"
+              title={
+                <FormattedMessage
+                  id="forms.CreateDeploymentCampaign.networkOptionsTitle"
+                  defaultMessage="Network Options Configuration"
+                />
+              }
+            >
+              <div className="d-flex flex-column gap-3 pe-1 pb-2">
+                {containersWithNetworks.map((container) => (
+                  <div
+                    key={container.id}
+                    className="border rounded p-3 bg-light"
+                    data-testid={`container-network-options-${container.id}`}
+                  >
+                    <div className="fw-bold mb-2 small text-secondary">
+                      <FormattedMessage
+                        id="forms.CreateDeploymentCampaign.containerLabel"
+                        defaultMessage="Container: {containerName}"
+                        values={{ containerName: container.name }}
+                      />
+                    </div>
+
+                    <div className="d-flex flex-column gap-2">
+                      {container.networks.map((network) => (
+                        <NetworkOptionInput
+                          key={network.id}
+                          id={`network-option-${container.id}-${network.id}`}
+                          networkLabel={network.label}
+                          value={
+                            networkOptions[container.id]?.[network.id] ??
+                            emptyNetworkOptionFormData(network.id)
+                          }
+                          onChange={(value) =>
+                            setNetworkOptions((current) => ({
+                              ...current,
+                              [container.id]: {
+                                ...(current[container.id] ?? {}),
+                                [network.id]: value,
+                              },
+                            }))
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             </CollapseItem>
           </div>
@@ -1199,7 +1345,7 @@ const CreateDeploymentCampaignForm = ({
           <Button
             variant="primary"
             type="submit"
-            disabled={isLoading || !allEnvJsonValid}
+            disabled={isLoading || !allEnvJsonValid || !allNetworkOptionsValid}
           >
             {isLoading && <Spinner size="sm" className="me-2" />}
 

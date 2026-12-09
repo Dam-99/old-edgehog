@@ -511,6 +511,66 @@
   "components.apps.containers.image-reference-input.ImageReferenceInput.versionLabel": {
     "defaultMessage": "Image Version"
   },
+  "components.apps.containers.network-option-input.NetworkOptionInput.addDriverOption": {
+    "defaultMessage": "Add driver option"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.aliases": {
+    "defaultMessage": "Aliases"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.dnsNames": {
+    "defaultMessage": "DNS names"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.driverOptions": {
+    "defaultMessage": "Driver options"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.gateway": {
+    "defaultMessage": "Gateway"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.globalIpv6Address": {
+    "defaultMessage": "Global IPv6 address"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.globalIpv6PrefixLen": {
+    "defaultMessage": "Global IPv6 prefix length"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.gwPriority": {
+    "defaultMessage": "Gateway priority"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.ipAddress": {
+    "defaultMessage": "IP address"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.ipPrefixLen": {
+    "defaultMessage": "IP prefix length"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.ipv4Address": {
+    "defaultMessage": "IPv4 address"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.ipv6Address": {
+    "defaultMessage": "IPv6 address"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.ipv6Gateway": {
+    "defaultMessage": "IPv6 gateway"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.key": {
+    "defaultMessage": "Key"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.linkLocalIps": {
+    "defaultMessage": "Link-local IPs"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.links": {
+    "defaultMessage": "Links"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.macAddress": {
+    "defaultMessage": "MAC address"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.netOptsModeNone": {
+    "defaultMessage": "No config"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.netOptsModeOverride": {
+    "defaultMessage": "Options override"
+  },
+  "components.apps.containers.network-option-input.NetworkOptionInput.value": {
+    "defaultMessage": "Value"
+  },
   "components.apps.containers.networks-table.NetworksTable.driverTitle": {
     "defaultMessage": "Driver",
     "description": "Title for the Driver column of the networks table"
@@ -617,6 +677,9 @@
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.fileBinds": {
     "defaultMessage": "File Binds"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.networkOptions": {
+    "defaultMessage": "Network Options"
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.networks": {
     "defaultMessage": "Networks"
@@ -981,6 +1044,9 @@
   "components.apps.deployments.upgrade-deployment-modal.UpgradeDeploymentModal.missingRequiredBindsFeedback": {
     "defaultMessage": "Please configure a file source for all required file mounts."
   },
+  "components.apps.deployments.upgrade-deployment-modal.UpgradeDeploymentModal.networkOptionsTitle": {
+    "defaultMessage": "Network Options Configuration"
+  },
   "components.apps.deployments.upgrade-deployment-modal.UpgradeDeploymentModal.noFilesAvailableWarning": {
     "defaultMessage": "This device has no available files or download requests. To deploy this release with required file mounts, please first upload a file or initiate a download request on the device."
   },
@@ -1205,6 +1271,9 @@
   },
   "components.apps.releases.install-application-modal.InstallApplicationModal.missingRequiredBindsFeedback": {
     "defaultMessage": "Please configure a file source for all required file mounts."
+  },
+  "components.apps.releases.install-application-modal.InstallApplicationModal.networkOptionsTitle": {
+    "defaultMessage": "Network Options configuration"
   },
   "components.apps.releases.install-application-modal.InstallApplicationModal.noApplicationsAvailable": {
     "defaultMessage": "No applications available"
@@ -3196,6 +3265,9 @@
   "forms.CreateDeploymentCampaign.nameLabel": {
     "defaultMessage": "Name"
   },
+  "forms.CreateDeploymentCampaign.networkOptionsTitle": {
+    "defaultMessage": "Network Options Configuration"
+  },
   "forms.CreateDeploymentCampaign.noApplicationsAvailable": {
     "defaultMessage": "No applications available"
   },
@@ -4832,6 +4904,9 @@
   "forms.validation.cpusetCpus": {
     "defaultMessage": "Invalid cpuset format. Use a list of comma-separated ranges, i.e.: '0-3,0,1'."
   },
+  "forms.validation.dnsName": {
+    "defaultMessage": "Must be a valid DNS name."
+  },
   "forms.validation.duplicateContainer": {
     "defaultMessage": "Duplicate container in dependencies."
   },
@@ -4862,11 +4937,23 @@
   "forms.validation.invalidJson": {
     "defaultMessage": "Must be a valid JSON string."
   },
+  "forms.validation.ipAddress": {
+    "defaultMessage": "Must be a valid IPv4 or IPv6 address."
+  },
+  "forms.validation.ipv4Address": {
+    "defaultMessage": "Must be a valid IPv4 address."
+  },
+  "forms.validation.ipv6Address": {
+    "defaultMessage": "Must be a valid IPv6 address."
+  },
   "forms.validation.json.expectedObject": {
     "defaultMessage": "Expected an object with key-value pairs"
   },
   "forms.validation.json.invalidIsNested": {
     "defaultMessage": "Values cannot be nested."
+  },
+  "forms.validation.macAddress": {
+    "defaultMessage": "Must be a valid MAC address."
   },
   "forms.validation.memoryReservationInvalid": {
     "defaultMessage": "Memory Reservation must be set lower than Memory in order to take precedence."
@@ -4879,6 +4966,9 @@
   },
   "forms.validation.mountpoint.format": {
     "defaultMessage": "Mountpoint must start with '/'."
+  },
+  "forms.validation.networkOption.driverOptions": {
+    "defaultMessage": "Provide a value for every driver option key."
   },
   "forms.validation.number": {
     "defaultMessage": "Must be a number."

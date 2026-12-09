@@ -48,6 +48,10 @@ defmodule Edgehog.Containers.Types.DeploymentConfig do
         env_files: [
           type: {:array, Edgehog.Containers.Types.EnvFile},
           allow_nil?: true
+        ],
+        network_options: [
+          type: {:array, Edgehog.Containers.Types.NetworkOption},
+          allow_nil?: true
         ]
       ]
     ]

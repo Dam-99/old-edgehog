@@ -36,6 +36,7 @@ import type { DeploymentDetails_events$key } from "@/api/__generated__/Deploymen
 import type { DeploymentDetails_fileBinds$key } from "@/api/__generated__/DeploymentDetails_fileBinds.graphql";
 import type { DeploymentDetails_envFiles$key } from "@/api/__generated__/DeploymentDetails_envFiles.graphql";
 import type { DeploymentDetails_networkDeployments$key } from "@/api/__generated__/DeploymentDetails_networkDeployments.graphql";
+import type { DeploymentDetails_networkOptions$key } from "@/api/__generated__/DeploymentDetails_networkOptions.graphql";
 import type {
   DeploymentDetails_releaseDeploymentEvents_Subscription,
   DeploymentDetails_releaseDeploymentEvents_Subscription$data,
@@ -94,6 +95,7 @@ const DEPLOYMENT_DETAILS_CONTAINER_DEPLOYMENTS_FRAGMENT = graphql`
           ...DeploymentDetails_deviceRequestDeployments
           ...DeploymentDetails_deviceMappingDeployments
           ...DeploymentDetails_networkDeployments
+          ...DeploymentDetails_networkOptions
           ...DeploymentDetails_volumeDeployments
           ...DeploymentDetails_fileBinds
           ...DeploymentDetails_envFiles
@@ -162,6 +164,27 @@ const DEPLOYMENT_DETAILS_NETWORK_DEPLOYMENTS_FRAGMENT = graphql`
           }
         }
       }
+    }
+  }
+`;
+
+const DEPLOYMENT_DETAILS_NETWORK_OPTIONS_FRAGMENT = graphql`
+  fragment DeploymentDetails_networkOptions on ContainerDeployment {
+    id
+    networkOptions {
+      id
+      ipv4Address
+      ipv6Address
+      ipAddress
+      ipPrefixLen
+      globalIpv6Address
+      globalIpv6PrefixLen
+      macAddress
+      gateway
+      ipv6Gateway
+      state
+      isReady
+      lastMessage
     }
   }
 `;
@@ -340,6 +363,7 @@ const buildSubTree = (
 interface ContainerDeploymentItemProps {
   index: number;
   containerFragmentKey: DeploymentDetails_networkDeployments$key &
+    DeploymentDetails_networkOptions$key &
     DeploymentDetails_volumeDeployments$key &
     DeploymentDetails_deviceMappingDeployments$key &
     DeploymentDetails_deviceRequestDeployments$key &
@@ -372,6 +396,11 @@ const ContainerDeploymentItem = ({
 
   const networkData = useFragment<DeploymentDetails_networkDeployments$key>(
     DEPLOYMENT_DETAILS_NETWORK_DEPLOYMENTS_FRAGMENT,
+    containerFragmentKey,
+  );
+
+  const networkOptionsData = useFragment<DeploymentDetails_networkOptions$key>(
+    DEPLOYMENT_DETAILS_NETWORK_OPTIONS_FRAGMENT,
     containerFragmentKey,
   );
 
@@ -415,6 +444,46 @@ const ContainerDeploymentItem = ({
         empty,
         unnamed,
       },
+    );
+
+    const networkOptionsSubTree = buildSubTree(
+      prefix,
+      "network-option",
+      networkOptionsData?.networkOptions ?? [],
+      (option) => {
+        const ipv4 =
+          option.ipv4Address ||
+          (option.ipAddress
+            ? `${option.ipAddress}${
+                option.ipPrefixLen != null ? `/${option.ipPrefixLen}` : ""
+              }`
+            : null);
+        const ipv6 = option.globalIpv6Address
+          ? `${option.globalIpv6Address}${
+              option.globalIpv6PrefixLen != null
+                ? `/${option.globalIpv6PrefixLen}`
+                : ""
+            }`
+          : option.ipv6Address;
+
+        return [ipv4, ipv6, option.macAddress].filter(Boolean).join(" · ");
+      },
+      {
+        title: intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.networkOptions",
+          defaultMessage: "Network Options",
+        }),
+        empty,
+        unnamed,
+      },
+      (option) =>
+        [
+          option.gateway ? `Gateway: ${option.gateway}` : null,
+          option.ipv6Gateway ? `IPv6 gateway: ${option.ipv6Gateway}` : null,
+          option.lastMessage,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
     );
 
     const volumeSubTree = buildSubTree(
@@ -560,6 +629,7 @@ const ContainerDeploymentItem = ({
           deviceMappingsSubTree,
           volumeSubTree,
           networkSubTree,
+          networkOptionsSubTree,
           fileBindsSubTree,
           envFilesSubTree,
         ],
@@ -569,6 +639,7 @@ const ContainerDeploymentItem = ({
     fileBindsData,
     envFilesData,
     networkData,
+    networkOptionsData,
     volumeData,
     deviceMappingData,
     deviceRequestData,
