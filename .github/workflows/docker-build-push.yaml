@@ -1,0 +1,170 @@
+#
+# This file is part of Edgehog.
+#
+# Copyright 2026 SECO Mind Srl
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+name: Docker build and push
+
+on:
+  workflow_call:
+    inputs:
+      component:
+        description: "Component to build (backend or frontend)"
+        required: true
+        type: string
+      push:
+        description: "Whether to push the image to the registry"
+        required: false
+        type: boolean
+        default: false
+      ref:
+        description: "Git reference to build"
+        required: false
+        type: string
+        default: ""
+      tags:
+        description: "Newline-separated Docker image tags"
+        required: false
+        type: string
+        default: ""
+
+    secrets:
+      DOCKER_USERNAME:
+        required: false
+      DOCKER_PASSWORD:
+        required: false
+
+env:
+  REGISTRY: ${{ vars.DOCKER_REGISTRY || 'docker.io' }}
+  IMAGE_NAMESPACE: ${{ vars.DOCKER_NAMESPACE || 'edgehogdevicemanager' }}
+  PUBLISH: ${{ inputs.push && github.repository_owner == 'edgehog-device-manager' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target' }}
+
+jobs:
+  docker-build:
+    name: Build ${{ inputs.component }} Docker image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate inputs
+        env:
+          COMPONENT: ${{ inputs.component }}
+          TAGS: ${{ inputs.tags }}
+        run: |
+          if [[ "$COMPONENT" != "backend" && "$COMPONENT" != "frontend" ]]; then
+            echo "Invalid component: $COMPONENT"
+            exit 1
+          fi
+
+          if [[ "$PUBLISH" == "true" && -z "$TAGS" ]]; then
+            echo "Tags are required when publishing"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        id: checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: ${{ env.PUBLISH == 'true' && '0' || '1' }}
+          submodules: ${{ inputs.component == 'backend' && 'recursive' || 'false' }}
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to Docker registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Revalidate Docker tags
+        id: validated-tags
+        if: env.PUBLISH == 'true'
+        env:
+          TAGS: ${{ inputs.tags }}
+        shell: bash
+        run: |
+          version="${TAGS%%$'\n'*}"
+
+          echo "tags<<EOF" >> "$GITHUB_OUTPUT"
+
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            minor="${version%.*}"
+
+            stable_versions=$(git tag --list 'v*' \
+              | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' \
+              | sort -V)
+
+            highest=$(echo "$stable_versions" | tail -n 1)
+            highest_minor=$(echo "$stable_versions" \
+              | awk -v prefix="$minor." 'index($0, prefix) == 1' \
+              | tail -n 1)
+
+            while IFS= read -r tag; do
+              if [[ "$tag" == "latest" && "$version" != "$highest" ]]; then
+                continue
+              fi
+
+              if [[ "$tag" == "$minor" && "$version" != "$highest_minor" ]]; then
+                continue
+              fi
+
+              echo "$tag" >> "$GITHUB_OUTPUT"
+            done <<< "$TAGS"
+          else
+            echo "$TAGS" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 # v5.7.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/edgehog-${{ inputs.component }}
+          flavor: |
+            latest=false
+          tags: ${{ steps.validated-tags.outputs.tags || inputs.tags || 'type=sha' }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.checkout.outputs.commit }}
+
+      - name: Build and optionally push Docker image
+        id: build
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: ./${{ inputs.component }}
+          file: ./${{ inputs.component }}/Dockerfile
+          platforms: linux/amd64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=edgehog-${{ inputs.component }}
+          cache-to: type=gha,mode=max,scope=edgehog-${{ inputs.component }}
+          provenance: ${{ env.PUBLISH == 'true' && vars.DOCKER_ATTESTATIONS != 'false' }}
+
+      - name: Generate artifact attestation
+        if: env.PUBLISH == 'true' && vars.DOCKER_ATTESTATIONS != 'false'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY == 'docker.io' && 'index.docker.io' || env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/edgehog-${{ inputs.component }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false

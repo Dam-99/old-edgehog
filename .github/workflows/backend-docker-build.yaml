@@ -1,3 +1,4 @@
+#
 # This file is part of Edgehog.
 #
 # Copyright 2026 SECO Mind Srl
@@ -15,27 +16,20 @@
 # limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
+#
 
 name: backend docker build
+
 on:
   workflow_call:
   workflow_dispatch:
+
 permissions:
   contents: read
-defaults:
-  run:
-    shell: bash
-    working-directory: backend
-env:
-  MIX_ENV: test
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   build-docker-image:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          submodules: recursive
-      - name: Build Docker image
-        run: docker build .
+    uses: ./.github/workflows/docker-build-push.yaml
+    with:
+      component: backend
+      push: false

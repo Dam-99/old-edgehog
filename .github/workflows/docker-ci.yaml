@@ -1,0 +1,143 @@
+#
+# This file is part of Edgehog.
+#
+# Copyright 2026 SECO Mind Srl
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+name: Docker CI
+
+on:
+  push:
+    branches:
+      - "main"
+      - "release-*"
+      - "!release-please*"
+
+  release:
+    types: [published]
+
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or tag to publish"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  prepare:
+    name: Prepare Docker publishing
+    runs-on: ubuntu-latest
+
+    outputs:
+      ref: ${{steps.checkout.outputs.commit}}
+      tags: ${{steps.tags.outputs.tags}}
+
+    steps:
+      - name: Determine Docker tag
+        id: target
+        env:
+          REF: ${{ inputs.ref || github.ref }}
+        run: |
+          case "$REF" in
+            main|release-*) REF="refs/heads/$REF" ;;
+            v*) REF="refs/tags/$REF" ;;
+          esac
+
+          if [[ "$REF" == "refs/heads/main" ]]; then
+            TAG=snapshot
+          elif [[ "$REF" =~ ^refs/heads/release-([0-9]+\.[0-9]+)$ ]]; then
+            TAG="${BASH_REMATCH[1]}-snapshot"
+          elif [[ "$REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?)$ ]]; then
+            TAG="${REF#refs/tags/v}"
+          else
+            echo "Unsupported Git reference: $REF"
+            exit 1
+          fi
+
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        id: checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref && steps.target.outputs.ref || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compute Docker tags
+        id: tags
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+        shell: bash
+        run: |
+          echo "tags<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$TAG" >> "$GITHUB_OUTPUT"
+
+          if [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            minor="${TAG%.*}"
+
+            stable_versions=$(git tag --list 'v*' \
+              | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' \
+              | sort -V)
+
+            highest=$(echo "$stable_versions" | tail -n 1)
+            highest_minor=$(echo "$stable_versions" \
+              | awk -v prefix="$minor." 'index($0, prefix) == 1' \
+              | tail -n 1)
+
+            if [[ "$TAG" == "$highest_minor" ]]; then
+              echo "$minor" >> "$GITHUB_OUTPUT"
+            fi
+
+            if [[ "$TAG" == "$highest" ]]; then
+              echo "latest" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish ${{ matrix.component }} Docker image
+    needs: prepare
+
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, frontend]
+
+    uses: ./.github/workflows/docker-build-push.yaml
+    with:
+      component: ${{ matrix.component }}
+      push: true
+      ref: ${{ needs.prepare.outputs.ref }}
+      tags: ${{ needs.prepare.outputs.tags }}
+    secrets: inherit

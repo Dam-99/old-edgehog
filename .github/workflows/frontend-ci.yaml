@@ -37,6 +37,7 @@ on:
       - "frontend/**"
       - ".tool-versions"
       - ".github/workflows/frontend-ci.yaml"
+      - ".github/workflows/docker-build-push.yaml"
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
@@ -46,7 +47,13 @@ jobs:
   warmup-cache:
     uses: ./.github/workflows/frontend-warmup-cache.yaml
   docker-build:
-    uses: ./.github/workflows/frontend-docker-build.yaml
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/renovate/frontend-')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docker-build-push.yaml
+    with:
+      component: frontend
+      push: false
   build:
     needs: [warmup-cache]
     uses: ./.github/workflows/frontend-build.yaml

@@ -35,6 +35,7 @@ on:
       - "backend/**"
       - ".tool-versions"
       - ".github/workflows/backend-*.yaml"
+      - ".github/workflows/docker-build-push.yaml"
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
@@ -74,4 +75,10 @@ jobs:
     needs: [warmup-cache]
     uses: ./.github/workflows/backend-azurite.yaml
   docker-build:
-    uses: ./.github/workflows/backend-docker-build.yaml
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/renovate/backend-')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docker-build-push.yaml
+    with:
+      component: backend
+      push: false

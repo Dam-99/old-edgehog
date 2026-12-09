@@ -1,7 +1,7 @@
 #
 # This file is part of Edgehog.
 #
-# Copyright 2026 SECO Mind Srl
+# Copyright 2021 - 2026 SECO Mind Srl
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,26 +19,18 @@
 #
 
 name: Build frontend docker images
+
 on:
   workflow_call:
   workflow_dispatch:
+
 permissions:
   contents: read
-defaults:
-  run:
-    shell: bash
-    working-directory: frontend
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
 jobs:
   docker-build:
     name: Build Docker image
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          show-progress: false
-      - name: Build Docker image
-        working-directory: frontend
-        run: docker build .
+    uses: ./.github/workflows/docker-build-push.yaml
+    with:
+      component: frontend
+      push: false
