@@ -27,7 +27,9 @@ defmodule Edgehog.ContainersFixtures do
   alias Edgehog.Containers.Application
   alias Edgehog.Containers.Container
   alias Edgehog.Containers.Image
+  alias Edgehog.Containers.ImagePolicy
   alias Edgehog.Containers.Network
+  alias Edgehog.Containers.PublicKey
   alias Edgehog.Containers.Release
   alias Edgehog.Containers.Release.Deployment
   alias Edgehog.Containers.Volume
@@ -925,5 +927,72 @@ defmodule Edgehog.ContainersFixtures do
       })
 
     Ash.create!(Edgehog.Containers.DeviceRequest.Deployment, params, tenant: tenant)
+  end
+
+  @doc """
+  Generate a unique public key label.
+  """
+  def unique_public_key_label, do: "public-key-#{System.unique_integer([:positive])}"
+
+  @doc """
+  Generate a valid self-signed PEM-encoded X.509 certificate.
+  """
+  def x509_certificate_pem_fixture do
+    key = X509.PrivateKey.new_ec(:secp256r1)
+    subject = "/CN=edgehog-test-#{System.unique_integer([:positive])}"
+
+    key
+    |> X509.Certificate.self_signed(subject)
+    |> X509.Certificate.to_pem()
+  end
+
+  @doc """
+  Generate a %PublicKey{}.
+  """
+  def public_key_fixture(opts \\ []) do
+    {tenant, opts} = Keyword.pop!(opts, :tenant)
+
+    params =
+      Enum.into(opts, %{
+        label: unique_public_key_label(),
+        pem: x509_certificate_pem_fixture()
+      })
+
+    Ash.create!(PublicKey, params, tenant: tenant)
+  end
+
+  @doc """
+  Generate a unique image policy repository scope.
+  """
+  def unique_image_policy_repository do
+    "registry#{System.unique_integer([:positive])}.example.com/org/app"
+  end
+
+  @doc """
+  Generate an %ImagePolicy{}.
+  """
+  def image_policy_fixture(opts \\ []) do
+    {tenant, opts} = Keyword.pop!(opts, :tenant)
+    {type, opts} = Keyword.pop(opts, :type, :reject)
+
+    {public_key_id, opts} =
+      case type do
+        :signed_by ->
+          Keyword.pop_lazy(opts, :public_key_id, fn ->
+            public_key_fixture(tenant: tenant).id
+          end)
+
+        _ ->
+          Keyword.pop(opts, :public_key_id)
+      end
+
+    params =
+      Enum.into(opts, %{
+        repository: unique_image_policy_repository(),
+        type: type,
+        public_key_id: public_key_id
+      })
+
+    Ash.create!(ImagePolicy, params, tenant: tenant)
   end
 end

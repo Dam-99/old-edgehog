@@ -1121,6 +1121,14 @@ enum DeviceLedBehavior {
   SLOW_BLINK
 }
 
+enum ImagePolicyType {
+  "Reject images matching the repository scope."
+  REJECT
+
+  "Require images matching the repository scope to be signed by the specified public key."
+  SIGNED_BY
+}
+
 enum VolumeCommand {
   "Delete the volume."
   DELETE
@@ -2029,6 +2037,398 @@ input ReleaseUpdateContainerDependenciesInput {
 
 input ReleaseUpdateRequiredSystemModelsInput {
   id: ID
+}
+
+type image_policy_result {
+  created: ImagePolicy
+  updated: ImagePolicy
+  destroyed: ID
+}
+
+"The result of the :delete_image_policy mutation"
+type DeleteImagePolicyResult {
+  "The record that was successfully deleted"
+  result: ImagePolicy
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+"The result of the :update_image_policy mutation"
+type UpdateImagePolicyResult {
+  "The successful result of the mutation"
+  result: ImagePolicy
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+input UpdateImagePolicyInput {
+  "The verification policy requirement applied to images matching this repository."
+  type: ImagePolicyType
+
+  publicKeyId: ID
+}
+
+"The result of the :create_image_policy mutation"
+type CreateImagePolicyResult {
+  "The successful result of the mutation"
+  result: ImagePolicy
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+input CreateImagePolicyInput {
+  "The container registry or repository scope to which this policy applies."
+  repository: String!
+
+  "The verification policy requirement applied to images matching this repository."
+  type: ImagePolicyType!
+
+  publicKeyId: ID
+}
+
+enum ImagePolicySortField {
+  ID
+  REPOSITORY
+  REGISTRY_ID
+  TYPE
+}
+
+":image_policy connection"
+type ImagePolicyConnection {
+  "Total count on all pages"
+  count: Int
+
+  "Page information"
+  pageInfo: PageInfo!
+
+  ":image_policy edges"
+  edges: [ImagePolicyEdge!]
+}
+
+":image_policy edge"
+type ImagePolicyEdge {
+  "Cursor"
+  cursor: String!
+
+  ":image_policy node"
+  node: ImagePolicy!
+}
+
+input ImagePolicyFilterType {
+  isNil: Boolean
+  eq: ImagePolicyType
+  notEq: ImagePolicyType
+  in: [ImagePolicyType!]
+  lessThan: ImagePolicyType
+  greaterThan: ImagePolicyType
+  lessThanOrEqual: ImagePolicyType
+  greaterThanOrEqual: ImagePolicyType
+  isDistinctFrom: ImagePolicyType
+  isNotDistinctFrom: ImagePolicyType
+}
+
+input ImagePolicyFilterRegistryId {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String!]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input ImagePolicyFilterRepository {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String!]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input ImagePolicyFilterId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input ImagePolicyFilterInput {
+  and: [ImagePolicyFilterInput!]
+
+  or: [ImagePolicyFilterInput!]
+
+  not: [ImagePolicyFilterInput!]
+
+  id: ImagePolicyFilterId
+
+  "The container registry or repository scope to which this policy applies."
+  repository: ImagePolicyFilterRepository
+
+  "The deterministic thumbprint derived from the repository scope used on devices."
+  registryId: ImagePolicyFilterRegistryId
+
+  "The verification policy requirement applied to images matching this repository."
+  type: ImagePolicyFilterType
+
+  "The trusted public key used when policy type is signed_by."
+  publicKey: PublicKeyFilterInput
+}
+
+input ImagePolicySortInput {
+  order: SortOrder
+  field: ImagePolicySortField!
+}
+
+"""
+Defines a container image verification policy for a target registry or
+repository scope (either rejecting matching images or requiring them to be
+signed by a specific public key).
+"""
+type ImagePolicy implements Node {
+  id: ID!
+
+  "The container registry or repository scope to which this policy applies."
+  repository: String!
+
+  "The deterministic thumbprint derived from the repository scope used on devices."
+  registryId: String!
+
+  "The verification policy requirement applied to images matching this repository."
+  type: ImagePolicyType!
+
+  "The trusted public key used when policy type is signed_by."
+  publicKey: PublicKey
+}
+
+type public_key_result {
+  created: PublicKey
+  updated: PublicKey
+  destroyed: ID
+}
+
+"The result of the :delete_public_key mutation"
+type DeletePublicKeyResult {
+  "The record that was successfully deleted"
+  result: PublicKey
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+"The result of the :update_public_key mutation"
+type UpdatePublicKeyResult {
+  "The successful result of the mutation"
+  result: PublicKey
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+input UpdatePublicKeyInput {
+  "A human-readable label identifying this public key."
+  label: String
+}
+
+"The result of the :create_public_key mutation"
+type CreatePublicKeyResult {
+  "The successful result of the mutation"
+  result: PublicKey
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+input CreatePublicKeyInput {
+  "A human-readable label identifying this public key."
+  label: String
+
+  "The PEM-encoded X.509 certificate."
+  pem: String!
+}
+
+enum PublicKeySortField {
+  ID
+  LABEL
+  PEM
+  FINGERPRINT
+}
+
+":public_key connection"
+type PublicKeyConnection {
+  "Total count on all pages"
+  count: Int
+
+  "Page information"
+  pageInfo: PageInfo!
+
+  ":public_key edges"
+  edges: [PublicKeyEdge!]
+}
+
+":public_key edge"
+type PublicKeyEdge {
+  "Cursor"
+  cursor: String!
+
+  ":public_key node"
+  node: PublicKey!
+}
+
+input PublicKeyFilterFingerprint {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String!]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input PublicKeyFilterPem {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input PublicKeyFilterLabel {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input PublicKeyFilterId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input PublicKeyFilterInput {
+  and: [PublicKeyFilterInput!]
+
+  or: [PublicKeyFilterInput!]
+
+  not: [PublicKeyFilterInput!]
+
+  id: PublicKeyFilterId
+
+  "A human-readable label identifying this public key."
+  label: PublicKeyFilterLabel
+
+  "The PEM-encoded X.509 certificate."
+  pem: PublicKeyFilterPem
+
+  "The certificate fingerprint used to identify this key on devices."
+  fingerprint: PublicKeyFilterFingerprint
+
+  imagePolicies: ImagePolicyFilterInput
+}
+
+input PublicKeySortInput {
+  order: SortOrder
+  field: PublicKeySortField!
+}
+
+"""
+A trusted X.509 certificate used by devices to verify container image
+signatures, uniquely identified on devices by its derived fingerprint.
+"""
+type PublicKey implements Node {
+  id: ID!
+
+  "A human-readable label identifying this public key."
+  label: String
+
+  "The PEM-encoded X.509 certificate."
+  pem: String
+
+  "The certificate fingerprint used to identify this key on devices."
+  fingerprint: String!
+
+  imagePolicies(
+    "How to sort the records in the response"
+    sort: [ImagePolicySortInput]
+
+    "A filter to limit the results"
+    filter: ImagePolicyFilterInput
+
+    "The number of records to return from the beginning. Maximum 250"
+    first: Int
+
+    "Show records before the specified keyset."
+    before: String
+
+    "Show records after the specified keyset."
+    after: String
+
+    "The number of records to return to the end. Maximum 250"
+    last: Int
+  ): ImagePolicyConnection!
 }
 
 "The result of the :delete_allowed_registry mutation"
@@ -12520,6 +12920,54 @@ type RootQueryType {
     last: Int
   ): AllowedRegistryConnection
 
+  "Returns the desired public key."
+  publicKey("The id of the record" id: ID!): PublicKey
+
+  "Returns all available public keys."
+  publicKeys(
+    "How to sort the records in the response"
+    sort: [PublicKeySortInput]
+
+    "A filter to limit the results"
+    filter: PublicKeyFilterInput
+
+    "The number of records to return from the beginning. Maximum 250"
+    first: Int
+
+    "Show records before the specified keyset."
+    before: String
+
+    "Show records after the specified keyset."
+    after: String
+
+    "The number of records to return to the end. Maximum 250"
+    last: Int
+  ): PublicKeyConnection
+
+  "Returns the desired image policy."
+  imagePolicy("The id of the record" id: ID!): ImagePolicy
+
+  "Returns all available image policies."
+  imagePolicies(
+    "How to sort the records in the response"
+    sort: [ImagePolicySortInput]
+
+    "A filter to limit the results"
+    filter: ImagePolicyFilterInput
+
+    "The number of records to return from the beginning. Maximum 250"
+    first: Int
+
+    "Show records before the specified keyset."
+    before: String
+
+    "Show records after the specified keyset."
+    after: String
+
+    "The number of records to return to the end. Maximum 250"
+    last: Int
+  ): ImagePolicyConnection
+
   "Retrieves a Node from its global id"
   node("The Node unique identifier" id: ID!): Node!
 
@@ -12796,6 +13244,27 @@ type RootMutationType {
   "Deletes an allowed registry."
   deleteAllowedRegistry(id: ID!): DeleteAllowedRegistryResult
 
+  "Creates a new public key for container image signature verification."
+  createPublicKey(input: CreatePublicKeyInput!): CreatePublicKeyResult
+
+  "Updates an existing public key."
+  updatePublicKey(id: ID!, input: UpdatePublicKeyInput): UpdatePublicKeyResult
+
+  "Deletes a public key."
+  deletePublicKey(id: ID!): DeletePublicKeyResult
+
+  "Creates a new container image verification policy."
+  createImagePolicy(input: CreateImagePolicyInput!): CreateImagePolicyResult
+
+  "Updates an existing container image verification policy."
+  updateImagePolicy(
+    id: ID!
+    input: UpdateImagePolicyInput
+  ): UpdateImagePolicyResult
+
+  "Deletes an image policy."
+  deleteImagePolicy(id: ID!): DeleteImagePolicyResult
+
   "Create a new base image in a base image collection."
   createBaseImage(input: CreateBaseImageInput!): CreateBaseImageResult
 
@@ -13016,6 +13485,16 @@ type RootSubscriptionType {
 
     deviceId: ID!
   ): volume_deployments_by_device_result
+
+  publicKey(
+    "A filter to limit the results"
+    filter: PublicKeyFilterInput
+  ): public_key_result
+
+  imagePolicy(
+    "A filter to limit the results"
+    filter: ImagePolicyFilterInput
+  ): image_policy_result
 
   baseImage(
     "A filter to limit the results"

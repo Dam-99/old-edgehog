@@ -28,7 +28,9 @@ defmodule Edgehog.Containers do
   alias Edgehog.Containers.Container
   alias Edgehog.Containers.DeploymentContainerDeployment
   alias Edgehog.Containers.ImageCredentials
+  alias Edgehog.Containers.ImagePolicy
   alias Edgehog.Containers.Network
+  alias Edgehog.Containers.PublicKey
   alias Edgehog.Containers.Release
   alias Edgehog.Containers.Release.Deployment
   alias Edgehog.Containers.Release.Deployment.ReadyAction
@@ -122,6 +124,26 @@ defmodule Edgehog.Containers do
 
       list Edgehog.Containers.AllowedRegistry, :allowed_registries, :read do
         description "Returns all available allowed registries."
+        paginate_with :keyset
+        relay? true
+      end
+
+      get PublicKey, :public_key, :read do
+        description "Returns the desired public key."
+      end
+
+      list PublicKey, :public_keys, :read do
+        description "Returns all available public keys."
+        paginate_with :keyset
+        relay? true
+      end
+
+      get ImagePolicy, :image_policy, :read do
+        description "Returns the desired image policy."
+      end
+
+      list ImagePolicy, :image_policies, :read do
+        description "Returns all available image policies."
         paginate_with :keyset
         relay? true
       end
@@ -337,6 +359,34 @@ defmodule Edgehog.Containers do
       destroy Edgehog.Containers.AllowedRegistry, :delete_allowed_registry, :destroy do
         description "Deletes an allowed registry."
       end
+
+      create PublicKey, :create_public_key, :create do
+        description "Creates a new public key for container image signature verification."
+      end
+
+      update PublicKey, :update_public_key, :update do
+        description "Updates an existing public key."
+      end
+
+      destroy PublicKey, :delete_public_key, :destroy do
+        description "Deletes a public key."
+      end
+
+      create ImagePolicy, :create_image_policy, :create do
+        description "Creates a new container image verification policy."
+
+        relay_id_translations input: [public_key_id: :public_key]
+      end
+
+      update ImagePolicy, :update_image_policy, :update do
+        description "Updates an existing container image verification policy."
+
+        relay_id_translations input: [public_key_id: :public_key]
+      end
+
+      destroy ImagePolicy, :delete_image_policy, :destroy do
+        description "Deletes an image policy."
+      end
     end
   end
 
@@ -548,5 +598,20 @@ defmodule Edgehog.Containers do
     end
 
     resource Edgehog.Containers.AllowedRegistry
+
+    resource Edgehog.Containers.PublicKey do
+      define :fetch_public_key, action: :read, get_by: [:id]
+      define :fetch_public_key_by_fingerprint, action: :read, get_by: [:fingerprint]
+      define :register_device_public_key, action: :from_device, args: [:fingerprint]
+      define :update_public_key, action: :update
+      define :destroy_public_key, action: :destroy
+    end
+
+    resource Edgehog.Containers.ImagePolicy do
+      define :fetch_image_policy, action: :read, get_by: [:id]
+      define :fetch_image_policy_by_registry_id, action: :read, get_by: [:registry_id]
+      define :update_image_policy, action: :update
+      define :destroy_image_policy, action: :destroy
+    end
   end
 end
