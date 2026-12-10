@@ -158,6 +158,10 @@ defmodule Edgehog.ContainersFixtures do
     }
   end
 
+  def unique_secret_name, do: "secret#{System.unique_integer([:positive])}"
+
+  def unique_secret_content, do: "content#{System.unique_integer([:positive])}"
+
   @doc """
   Generate a %ImageCredentials{}.
   """
@@ -525,6 +529,27 @@ defmodule Edgehog.ContainersFixtures do
 
     Edgehog.Containers.FileBind
     |> Ash.Changeset.for_create(:create, params, tenant: tenant)
+    |> Ash.create!()
+  end
+
+  @doc """
+  Generate a %Secret{}.
+  """
+  def secret_fixture(opts \\ []) do
+    {tenant, opts} = Keyword.pop!(opts, :tenant)
+
+    params =
+      Enum.into(opts, %{
+        name: unique_secret_name(),
+        content: unique_secret_content()
+      })
+
+    Edgehog.Containers.Secret
+    |> Ash.Changeset.for_create(
+      :create,
+      params,
+      tenant: tenant
+    )
     |> Ash.create!()
   end
 
