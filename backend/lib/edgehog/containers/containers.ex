@@ -35,6 +35,7 @@ defmodule Edgehog.Containers do
   alias Edgehog.Containers.Release.Deployment
   alias Edgehog.Containers.Release.Deployment.ReadyAction
   alias Edgehog.Containers.Release.Deployment.ReadyAction.Upgrade
+  alias Edgehog.Containers.Secret
   alias Edgehog.Containers.Volume
   alias Edgehog.Containers.Volume.Deployment, as: VolumeDeployment
 
@@ -144,6 +145,12 @@ defmodule Edgehog.Containers do
 
       list ImagePolicy, :image_policies, :read do
         description "Returns all available image policies."
+        paginate_with :keyset
+        relay? true
+      end
+
+      list Secret, :secrets, :read do
+        description "Returns all the available secrets."
         paginate_with :keyset
         relay? true
       end
@@ -387,6 +394,10 @@ defmodule Edgehog.Containers do
       destroy ImagePolicy, :delete_image_policy, :destroy do
         description "Deletes an image policy."
       end
+
+      create Secret, :create_secret, :create do
+        description "Creates a new secret."
+      end
     end
   end
 
@@ -613,5 +624,7 @@ defmodule Edgehog.Containers do
       define :update_image_policy, action: :update
       define :destroy_image_policy, action: :destroy
     end
+
+    resource Edgehog.Containers.Secret
   end
 end
