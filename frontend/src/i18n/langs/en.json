@@ -599,6 +599,14 @@
   "components.apps.containers.reuse-container-modal.ReuseContainerModal.selectContainer": {
     "defaultMessage": "Select Container"
   },
+  "components.apps.containers.secrets-table.SecretsTable.createdAt": {
+    "defaultMessage": "Created At",
+    "description": "Title for the Created At column of the secrets table"
+  },
+  "components.apps.containers.secrets-table.SecretsTable.name": {
+    "defaultMessage": "Name",
+    "description": "Title for the Name column of the secrets table"
+  },
   "components.apps.containers.string-array-form-input.StringArrayFormInput.addButton": {
     "defaultMessage": "Add Item"
   },
@@ -2438,6 +2446,9 @@
   "components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.networksLabel": {
     "defaultMessage": "Networks"
   },
+  "components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.secretsLabel": {
+    "defaultMessage": "Secrets"
+  },
   "components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.volumesLabel": {
     "defaultMessage": "Volumes"
   },
@@ -3557,6 +3568,15 @@
     "defaultMessage": "Name"
   },
   "forms.CreateRepository.submitButton": {
+    "defaultMessage": "Create"
+  },
+  "forms.CreateSecret.secretContentLabel": {
+    "defaultMessage": "Secret Content"
+  },
+  "forms.CreateSecret.secretNameLabel": {
+    "defaultMessage": "Secret Name"
+  },
+  "forms.CreateSecret.submitButton": {
     "defaultMessage": "Create"
   },
   "forms.CreateSystemModel.addPartNumberButton": {
@@ -5189,6 +5209,12 @@
   "navigation.routeTitle.RepositoryNew": {
     "defaultMessage": "Create Repository"
   },
+  "navigation.routeTitle.SecretNew": {
+    "defaultMessage": "Create Secret"
+  },
+  "navigation.routeTitle.Secrets": {
+    "defaultMessage": "Secrets"
+  },
   "navigation.routeTitle.SystemModels": {
     "defaultMessage": "System Models"
   },
@@ -5812,6 +5838,18 @@
   },
   "pages.RepositoryCreate.title": {
     "defaultMessage": "Create Repository"
+  },
+  "pages.SecretCreate.creationErrorFeedback": {
+    "defaultMessage": "Could not create the Secret, please try again."
+  },
+  "pages.SecretCreate.title": {
+    "defaultMessage": "Create Secret"
+  },
+  "pages.Secrets.createButton": {
+    "defaultMessage": "Create Secret"
+  },
+  "pages.Secrets.title": {
+    "defaultMessage": "Secrets"
   },
   "pages.SystemModel.creationErrorFeedback": {
     "defaultMessage": "Could not update the system model, please try again."

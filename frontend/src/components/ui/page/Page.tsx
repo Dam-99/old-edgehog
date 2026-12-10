@@ -104,6 +104,7 @@ const useBreadcrumbItems = (): BreadcrumbItem[] => {
       case Route.updateCampaigns:
       case Route.applications:
       case Route.imageCredentials:
+      case Route.secrets:
       case Route.allowedRegistries:
       case Route.volumes:
       case Route.networks:
@@ -186,6 +187,9 @@ const useBreadcrumbItems = (): BreadcrumbItem[] => {
       case Route.imageCredentialsEdit:
       case Route.imageCredentialsNew:
         return [{ route: Route.imageCredentials }, currentRoute];
+
+      case Route.secretsNew:
+        return [{ route: Route.secrets }, currentRoute];
 
       case Route.allowedRegistriesEdit:
       case Route.allowedRegistriesNew:

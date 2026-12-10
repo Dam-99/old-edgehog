@@ -684,6 +684,13 @@ const allowedRegistrySchema = z.object({
 });
 type AllowedRegistryFormData = z.infer<typeof allowedRegistrySchema>;
 
+const secretSchema = z.object({
+  name: z.string().min(1),
+  content: z.string().min(1),
+});
+
+type SecretFormData = z.infer<typeof secretSchema>;
+
 const hardwareTypeSchema = z.object({
   name: z.string().min(1),
   handle: handleSchema.min(1),
@@ -1717,6 +1724,7 @@ export type {
   ChannelFormData,
   DeviceGroupFormData,
   ImageCredentialFormData,
+  SecretFormData,
   ChannelUpdateFormData,
   HardwareTypeFormData,
   SystemModelFormData,
@@ -1762,6 +1770,7 @@ export {
   imageCredentialSchema,
   allowedRegistrySchema,
   isValidRegistryHost,
+  secretSchema,
   updateChannelSchema,
   targetGroupExtended,
   hardwareTypeSchema,

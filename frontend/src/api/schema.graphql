@@ -2039,6 +2039,140 @@ input ReleaseUpdateRequiredSystemModelsInput {
   id: ID
 }
 
+"The result of the :create_secret mutation"
+type CreateSecretResult {
+  "The successful result of the mutation"
+  result: Secret
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+input CreateSecretInput {
+  name: String!
+  content: String!
+}
+
+enum SecretSortField {
+  ID
+  NAME
+  INSERTED_AT
+  UPDATED_AT
+}
+
+":secret connection"
+type SecretConnection {
+  "Total count on all pages"
+  count: Int
+
+  "Page information"
+  pageInfo: PageInfo!
+
+  ":secret edges"
+  edges: [SecretEdge!]
+}
+
+":secret edge"
+type SecretEdge {
+  "Cursor"
+  cursor: String!
+
+  ":secret node"
+  node: Secret!
+}
+
+input SecretFilterUpdatedAt {
+  isNil: Boolean
+  eq: DateTime
+  notEq: DateTime
+  in: [DateTime!]
+  lessThan: DateTime
+  greaterThan: DateTime
+  lessThanOrEqual: DateTime
+  greaterThanOrEqual: DateTime
+  isDistinctFrom: DateTime
+  isNotDistinctFrom: DateTime
+}
+
+input SecretFilterInsertedAt {
+  isNil: Boolean
+  eq: DateTime
+  notEq: DateTime
+  in: [DateTime!]
+  lessThan: DateTime
+  greaterThan: DateTime
+  lessThanOrEqual: DateTime
+  greaterThanOrEqual: DateTime
+  isDistinctFrom: DateTime
+  isNotDistinctFrom: DateTime
+}
+
+input SecretFilterName {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String!]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input SecretFilterId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input SecretFilterInput {
+  and: [SecretFilterInput!]
+
+  or: [SecretFilterInput!]
+
+  not: [SecretFilterInput!]
+
+  id: SecretFilterId
+
+  name: SecretFilterName
+
+  "The creation timestamp of the secret"
+  insertedAt: SecretFilterInsertedAt
+
+  "The timestamp of the last update to the secret"
+  updatedAt: SecretFilterUpdatedAt
+}
+
+input SecretSortInput {
+  order: SortOrder
+  field: SecretSortField!
+}
+
+type Secret {
+  id: ID!
+
+  name: String!
+
+  "The creation timestamp of the secret"
+  insertedAt: DateTime!
+
+  "The timestamp of the last update to the secret"
+  updatedAt: DateTime!
+}
+
 type image_policy_result {
   created: ImagePolicy
   updated: ImagePolicy
@@ -12972,6 +13106,27 @@ type RootQueryType {
     last: Int
   ): ImagePolicyConnection
 
+  "Returns all the available secrets."
+  secrets(
+    "How to sort the records in the response"
+    sort: [SecretSortInput]
+
+    "A filter to limit the results"
+    filter: SecretFilterInput
+
+    "The number of records to return from the beginning. Maximum 250"
+    first: Int
+
+    "Show records before the specified keyset."
+    before: String
+
+    "Show records after the specified keyset."
+    after: String
+
+    "The number of records to return to the end. Maximum 250"
+    last: Int
+  ): SecretConnection
+
   "Retrieves a Node from its global id"
   node("The Node unique identifier" id: ID!): Node!
 
@@ -13268,6 +13423,9 @@ type RootMutationType {
 
   "Deletes an image policy."
   deleteImagePolicy(id: ID!): DeleteImagePolicyResult
+
+  "Creates a new secret."
+  createSecret(input: CreateSecretInput!): CreateSecretResult
 
   "Create a new base image in a base image collection."
   createBaseImage(input: CreateBaseImageInput!): CreateBaseImageResult

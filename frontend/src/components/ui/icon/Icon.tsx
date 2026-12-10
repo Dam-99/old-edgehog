@@ -76,6 +76,7 @@ import {
   HardDriveDownload,
   Grid2x2Check,
   EllipsisVertical,
+  Key,
   type LucideProps,
 } from "lucide-react";
 
@@ -129,6 +130,7 @@ const icons = {
   repositories: Folders,
   campaign: RadioTower,
   baseImageCollections: Library,
+  secrets: Key,
   imageCredentials: KeyRound,
   allowedRegistries: ShieldCheck,
   volumes: HardDrive,

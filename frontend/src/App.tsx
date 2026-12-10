@@ -45,6 +45,8 @@ import HardwareTypes from "@/pages/HardwareTypes";
 import ImageCredential from "@/pages/ImageCredential";
 import ImageCredentialCreate from "@/pages/ImageCredentialCreate";
 import ImageCredentials from "@/pages/ImageCredentials";
+import Secrets from "@/pages/Secrets";
+import SecretCreate from "@/pages/SecretCreate";
 import AllowedRegistries from "@/pages/AllowedRegistries";
 import AllowedRegistry from "@/pages/AllowedRegistry";
 import AllowedRegistryCreate from "@/pages/AllowedRegistryCreate";
@@ -120,6 +122,8 @@ const authenticatedRoutes: RouterRule[] = [
   { path: Route.imageCredentials, element: <ImageCredentials /> },
   { path: Route.imageCredentialsEdit, element: <ImageCredential /> },
   { path: Route.imageCredentialsNew, element: <ImageCredentialCreate /> },
+  { path: Route.secrets, element: <Secrets /> },
+  { path: Route.secretsNew, element: <SecretCreate /> },
   { path: Route.allowedRegistries, element: <AllowedRegistries /> },
   { path: Route.allowedRegistriesEdit, element: <AllowedRegistry /> },
   { path: Route.allowedRegistriesNew, element: <AllowedRegistryCreate /> },

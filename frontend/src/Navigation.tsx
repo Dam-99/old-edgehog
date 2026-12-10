@@ -66,6 +66,8 @@ enum Route {
   imageCredentials = "/image-credentials",
   imageCredentialsEdit = "/image-credentials/:imageCredentialId/edit",
   imageCredentialsNew = "/image-credentials/new",
+  secrets = "/secrets",
+  secretsNew = "/secrets/new",
   allowedRegistries = "/allowed-registries",
   allowedRegistriesEdit = "/allowed-registries/:allowedRegistryId/edit",
   allowedRegistriesNew = "/allowed-registries/new",
@@ -145,6 +147,8 @@ const matchingParametricRoute = (
     case Route.applicationNew:
     case Route.imageCredentials:
     case Route.imageCredentialsNew:
+    case Route.secrets:
+    case Route.secretsNew:
     case Route.allowedRegistries:
     case Route.allowedRegistriesNew:
     case Route.volumes:
@@ -531,6 +535,14 @@ const routeTitles: Record<Route, MessageDescriptor> = defineMessages({
   [Route.imageCredentialsEdit]: {
     id: "navigation.routeTitle.ImageCredentialEdit",
     defaultMessage: "Image Credentials Details",
+  },
+  [Route.secrets]: {
+    id: "navigation.routeTitle.Secrets",
+    defaultMessage: "Secrets",
+  },
+  [Route.secretsNew]: {
+    id: "navigation.routeTitle.SecretNew",
+    defaultMessage: "Create Secret",
   },
   [Route.allowedRegistries]: {
     id: "navigation.routeTitle.AllowedRegistries",

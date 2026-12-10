@@ -61,6 +61,18 @@ const AppsSidebarGroup = ({ collapsed }: AppsSidebarGroupProps) => {
       <SidebarItem
         label={
           <FormattedMessage
+            id="components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.secretsLabel"
+            defaultMessage="Secrets"
+          />
+        }
+        icon="secrets"
+        route={Route.secrets}
+        activeRoutes={[Route.secrets, Route.secretsNew]}
+      />
+
+      <SidebarItem
+        label={
+          <FormattedMessage
             id="components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.allowedRegistriesLabel"
             defaultMessage="Allowed Registries"
           />
