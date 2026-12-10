@@ -1501,6 +1501,37 @@ const fileMountsSchema = z
     });
   });
 
+const secretRefsSchema = z
+  .array(
+    z.object({
+      secretId: z.string().min(1),
+      target: z.string().trim().optional(),
+      mode: z.number(messages.number.id).int().min(0).max(0o777).optional(),
+      uid: z.number(messages.number.id).int().min(0).nullable().optional(),
+      gid: z.number(messages.number.id).int().min(0).nullable().optional(),
+    }),
+  )
+  .superRefine((secrets, ctx) => {
+    if (!secrets) return;
+
+    const seen = new Set<string>();
+
+    secrets.forEach((entry, index) => {
+      const mp = entry.target?.trim();
+      if (!mp) return;
+
+      if (seen.has(mp)) {
+        ctx.addIssue({
+          path: [index, "target"],
+          code: "custom",
+          message: messages.mountpointDuplicate.id,
+        });
+      } else {
+        seen.add(mp);
+      }
+    });
+  });
+
 const containerSchema = z
   .object({
     name: z.string().min(1),
@@ -1581,6 +1612,7 @@ const containerSchema = z
     deviceMappings: deviceMappingsSchema.optional(),
     deviceRequests: z.array(deviceRequestSchema).optional(),
     fileMounts: fileMountsSchema.optional(),
+    secretRefs: secretRefsSchema.optional(),
   })
   .superRefine((container, ctx) => {
     const cpuPeriod = container.cpuPeriod;

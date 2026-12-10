@@ -25,6 +25,7 @@ import { hooks_ContainersOptionsFragment$key } from "@/api/__generated__/hooks_C
 import type { hooks_FilesOptionsFragment$key } from "@/api/__generated__/hooks_FilesOptionsFragment.graphql";
 import { hooks_SystemModelsOptionsFragment$key } from "@/api/__generated__/hooks_SystemModelsOptionsFragment.graphql";
 import { hooks_AllowedRegistriesOptionsFragment$key } from "@/api/__generated__/hooks_AllowedRegistriesOptionsFragment.graphql";
+import { hooks_SecretsOptionsFragment$key } from "@/api/__generated__/hooks_SecretsOptionsFragment.graphql";
 
 type Option = {
   value: string;
@@ -126,6 +127,19 @@ export const ALLOWED_REGISTRIES_OPTIONS_FRAGMENT = graphql`
         node {
           id
           registry
+        }
+      }
+    }
+  }
+`;
+
+export const SECRETS_OPTIONS_FRAGMENT = graphql`
+  fragment hooks_SecretsOptionsFragment on RootQueryType {
+    secrets {
+      edges {
+        node {
+          id
+          name
         }
       }
     }
@@ -281,6 +295,25 @@ export const useFilesOptions = (
           ];
         }) ?? []
       );
+    }) ?? []
+  );
+};
+
+export const useSecretsOptions = (
+  queryRef: hooks_SecretsOptionsFragment$key,
+): Option[] => {
+  const data = useFragment(SECRETS_OPTIONS_FRAGMENT, queryRef);
+
+  return (
+    data.secrets?.edges?.flatMap((edge) => {
+      if (!edge?.node) return [];
+
+      return [
+        {
+          value: edge.node.id,
+          label: edge.node.name,
+        },
+      ];
     }) ?? []
   );
 };

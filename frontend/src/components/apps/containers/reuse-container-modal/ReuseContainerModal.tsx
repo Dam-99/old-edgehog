@@ -201,6 +201,21 @@ export const CONTAINER_FORM_FRAGMENT = graphql`
         }
       }
     }
+    secretRefs {
+      edges {
+        node {
+          id
+          target
+          secret {
+            id
+            name
+          }
+          uid
+          gid
+          mode
+        }
+      }
+    }
   }
 `;
 
@@ -496,6 +511,31 @@ export const mapContainerToFormData = (
         }
 
         return fileMounts;
+      }, [])
+    : undefined,
+  secretRefs: c.secretRefs?.edges
+    ? c.secretRefs.edges.reduce<
+        {
+          secretId: string;
+          target: string;
+          uid?: number;
+          gid?: number;
+          mode?: number;
+        }[]
+      >((secretRefs, edge) => {
+        const node = edge?.node;
+
+        if (node) {
+          secretRefs.push({
+            secretId: node.secret.id,
+            target: node.target || "",
+            uid: node.uid ?? undefined,
+            gid: node.gid ?? undefined,
+            mode: node.mode ?? undefined,
+          });
+        }
+
+        return secretRefs;
       }, [])
     : undefined,
 });

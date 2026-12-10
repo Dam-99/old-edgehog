@@ -278,6 +278,9 @@
   "components.apps.containers.container-details.ContainerDetails.runtimeSection": {
     "defaultMessage": "Runtime & Environment"
   },
+  "components.apps.containers.container-details.ContainerDetails.secretsLabel": {
+    "defaultMessage": "Secrets"
+  },
   "components.apps.containers.container-details.ContainerDetails.securitySection": {
     "defaultMessage": "Security & Capabilities"
   },
@@ -2871,6 +2874,9 @@
   "forms.CreateContainer.addFileMountButton": {
     "defaultMessage": "Add File Mount"
   },
+  "forms.CreateContainer.addSecretButton": {
+    "defaultMessage": "Add Secret"
+  },
   "forms.CreateContainer.blkioAddRateLimitButton": {
     "defaultMessage": "Add Rate Limit"
   },
@@ -3054,6 +3060,9 @@
   "forms.CreateContainer.removeDeviceRequestButton": {
     "defaultMessage": "Remove Request"
   },
+  "forms.CreateContainer.removeSecretReferenceButton": {
+    "defaultMessage": "Remove Secret"
+  },
   "forms.CreateContainer.requestsAddButton": {
     "defaultMessage": "Add Request"
   },
@@ -3125,6 +3134,27 @@
   },
   "forms.CreateContainer.runtimeSysctlsLabel": {
     "defaultMessage": "Sysctls"
+  },
+  "forms.CreateContainer.secretGidLabel": {
+    "defaultMessage": "GID"
+  },
+  "forms.CreateContainer.secretPermissionsLabel": {
+    "defaultMessage": "File Permissions"
+  },
+  "forms.CreateContainer.secretReferenceIndex": {
+    "defaultMessage": "Secret {index}"
+  },
+  "forms.CreateContainer.secretSelectLabel": {
+    "defaultMessage": "Secret"
+  },
+  "forms.CreateContainer.secretTargetLabel": {
+    "defaultMessage": "Target File"
+  },
+  "forms.CreateContainer.secretUidLabel": {
+    "defaultMessage": "UID"
+  },
+  "forms.CreateContainer.secretsLabel": {
+    "defaultMessage": "Secrets"
   },
   "forms.CreateContainer.securityAddDeviceCgroupRuleButton": {
     "defaultMessage": "Add Rule"
@@ -4812,6 +4842,57 @@
   },
   "forms.fieldExplanation.runtime.title": {
     "defaultMessage": "Runtime"
+  },
+  "forms.fieldExplanation.secretReference.gid.description": {
+    "defaultMessage": "Numeric group ID that owns the mounted secret file inside the container."
+  },
+  "forms.fieldExplanation.secretReference.gid.example": {
+    "defaultMessage": "1000"
+  },
+  "forms.fieldExplanation.secretReference.gid.title": {
+    "defaultMessage": "GID"
+  },
+  "forms.fieldExplanation.secretReference.mod.description": {
+    "defaultMessage": "POSIX file permission mode applied to the mounted secret file."
+  },
+  "forms.fieldExplanation.secretReference.mod.example": {
+    "defaultMessage": "0400"
+  },
+  "forms.fieldExplanation.secretReference.mod.title": {
+    "defaultMessage": "File Permissions"
+  },
+  "forms.fieldExplanation.secretReference.secretId.description": {
+    "defaultMessage": "Select the secret to mount into the container."
+  },
+  "forms.fieldExplanation.secretReference.secretId.title": {
+    "defaultMessage": "Secret"
+  },
+  "forms.fieldExplanation.secretReference.target.description": {
+    "defaultMessage": "File path inside the container where the secret value is mounted. Leave empty to use the default secret path."
+  },
+  "forms.fieldExplanation.secretReference.target.example": {
+    "defaultMessage": "/run/secrets/db_password"
+  },
+  "forms.fieldExplanation.secretReference.target.title": {
+    "defaultMessage": "Target File"
+  },
+  "forms.fieldExplanation.secretReference.uid.description": {
+    "defaultMessage": "Numeric user ID that owns the mounted secret file inside the container."
+  },
+  "forms.fieldExplanation.secretReference.uid.example": {
+    "defaultMessage": "1000"
+  },
+  "forms.fieldExplanation.secretReference.uid.title": {
+    "defaultMessage": "UID"
+  },
+  "forms.fieldExplanation.secrets.description": {
+    "defaultMessage": "Expose secrets as files inside the container, optionally customizing the target path, owner UID/GID, and file permissions."
+  },
+  "forms.fieldExplanation.secrets.example": {
+    "defaultMessage": "db-password -> /run/secrets/db_password"
+  },
+  "forms.fieldExplanation.secrets.title": {
+    "defaultMessage": "Secrets"
   },
   "forms.fieldExplanation.securityopt.description": {
     "defaultMessage": "Security options for the container (e.g. SELinux labels)."

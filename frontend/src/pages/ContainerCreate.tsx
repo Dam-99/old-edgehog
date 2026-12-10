@@ -51,6 +51,7 @@ const GET_CREATE_CONTAINER_OPTIONS_QUERY = graphql`
     ...hooks_NetworksOptionsFragment
     ...hooks_FilesOptionsFragment
     ...hooks_AllowedRegistriesOptionsFragment
+    ...hooks_SecretsOptionsFragment
   }
 `;
 

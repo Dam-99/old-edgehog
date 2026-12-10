@@ -1482,6 +1482,14 @@ input FileMountDescInput {
   defaultFileId: ID
 }
 
+input SecretRefDescInput {
+  uid: Int
+  target: String
+  secretId: ID!
+  mode: Int
+  gid: Int
+}
+
 input VolumeDescInput {
   target: String!
   id: ID!
@@ -2013,6 +2021,15 @@ input ApplicationCreateInitialReleaseInput {
   version: String!
 }
 
+input ContainerUpdateSecretRefsInput {
+  gid: Int
+  id: ID
+  mode: Int
+  secretId: ID
+  target: String
+  uid: Int
+}
+
 input ReleaseCreateContainersInput {
   id: ID
 }
@@ -2037,6 +2054,165 @@ input ReleaseUpdateContainerDependenciesInput {
 
 input ReleaseUpdateRequiredSystemModelsInput {
   id: ID
+}
+
+enum SecretRefSortField {
+  ID
+  TARGET
+  UID
+  GID
+  MODE
+  CONTAINER_ID
+  SECRET_ID
+}
+
+":secret_ref connection"
+type SecretRefConnection {
+  "Total count on all pages"
+  count: Int
+
+  "Page information"
+  pageInfo: PageInfo!
+
+  ":secret_ref edges"
+  edges: [SecretRefEdge!]
+}
+
+":secret_ref edge"
+type SecretRefEdge {
+  "Cursor"
+  cursor: String!
+
+  ":secret_ref node"
+  node: SecretRef!
+}
+
+input SecretRefFilterSecretId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input SecretRefFilterContainerId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input SecretRefFilterMode {
+  isNil: Boolean
+  eq: Int
+  notEq: Int
+  in: [Int]
+  lessThan: Int
+  greaterThan: Int
+  lessThanOrEqual: Int
+  greaterThanOrEqual: Int
+  isDistinctFrom: Int
+  isNotDistinctFrom: Int
+}
+
+input SecretRefFilterGid {
+  isNil: Boolean
+  eq: Int
+  notEq: Int
+  in: [Int]
+  lessThan: Int
+  greaterThan: Int
+  lessThanOrEqual: Int
+  greaterThanOrEqual: Int
+  isDistinctFrom: Int
+  isNotDistinctFrom: Int
+}
+
+input SecretRefFilterUid {
+  isNil: Boolean
+  eq: Int
+  notEq: Int
+  in: [Int]
+  lessThan: Int
+  greaterThan: Int
+  lessThanOrEqual: Int
+  greaterThanOrEqual: Int
+  isDistinctFrom: Int
+  isNotDistinctFrom: Int
+}
+
+input SecretRefFilterTarget {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input SecretRefFilterId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input SecretRefFilterInput {
+  and: [SecretRefFilterInput!]
+  or: [SecretRefFilterInput!]
+  not: [SecretRefFilterInput!]
+  id: SecretRefFilterId
+  target: SecretRefFilterTarget
+  uid: SecretRefFilterUid
+  gid: SecretRefFilterGid
+  mode: SecretRefFilterMode
+  containerId: SecretRefFilterContainerId
+  secretId: SecretRefFilterSecretId
+  container: ContainerFilterInput
+  secret: SecretFilterInput
+}
+
+input SecretRefSortInput {
+  order: SortOrder
+  field: SecretRefSortField!
+}
+
+type SecretRef {
+  id: ID!
+  target: String
+  uid: Int
+  gid: Int
+  mode: Int
+  containerId: ID!
+  secretId: ID!
+  container: Container!
+  secret: Secret!
 }
 
 "The result of the :create_secret mutation"
@@ -2171,6 +2347,8 @@ type Secret {
 
   "The timestamp of the last update to the secret"
   updatedAt: DateTime!
+
+  hash: String!
 }
 
 type image_policy_result {
@@ -6908,6 +7086,7 @@ input UpdateContainerInput {
   image: ImageDescInput
   networks: [NetworkDescInput!]
   volumes: [VolumeDescInput!]
+  secretRefs: [ContainerUpdateSecretRefsInput!]
   fileMounts: [FileMountDescInput!]
   deviceMappings: [DeviceMappingDescInput!]
   deviceRequests: [DeviceRequestDescInput!]
@@ -7006,6 +7185,7 @@ input CreateContainerInput {
   image: ImageDescInput
   networks: [NetworkDescInput!]
   volumes: [VolumeDescInput!]
+  secretRefs: [SecretRefDescInput!]
   fileMounts: [FileMountDescInput!]
   deviceMappings: [DeviceMappingDescInput!]
   deviceRequests: [DeviceRequestDescInput!]
@@ -7735,6 +7915,7 @@ input ContainerFilterInput {
   networks: NetworkFilterInput
   devices: DeviceFilterInput
   containerVolumes: ContainerVolumeFilterInput
+  secretRefs: SecretRefFilterInput
   fileMounts: ContainerFileMountFilterInput
   deviceMappings: DeviceMappingFilterInput
   deviceRequests: DeviceRequestFilterInput
@@ -7919,6 +8100,25 @@ type Container implements Node {
     "The number of records to return to the end. Maximum 250"
     last: Int
   ): ContainerVolumeConnection!
+  secretRefs(
+    "How to sort the records in the response"
+    sort: [SecretRefSortInput]
+
+    "A filter to limit the results"
+    filter: SecretRefFilterInput
+
+    "The number of records to return from the beginning. Maximum 250"
+    first: Int
+
+    "Show records before the specified keyset."
+    before: String
+
+    "Show records after the specified keyset."
+    after: String
+
+    "The number of records to return to the end. Maximum 250"
+    last: Int
+  ): SecretRefConnection!
   fileMounts(
     "How to sort the records in the response"
     sort: [ContainerFileMountSortInput]

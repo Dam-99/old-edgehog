@@ -108,7 +108,12 @@ type FieldKey =
   | "blkioDeviceReadIops"
   | "blkioDeviceWriteIops"
   | "logType"
-  | "logConfig";
+  | "logConfig"
+  | "secretId"
+  | "secretTarget"
+  | "secretUid"
+  | "secretGid"
+  | "secretMod";
 
 function getFieldExplanation(field: FieldKey) {
   const titleKey = `${field}Title` as keyof typeof fieldExplanations;

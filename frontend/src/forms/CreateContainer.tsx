@@ -61,6 +61,7 @@ import {
   useFilesOptions,
   useImageCredentialOptions,
   useNetworkOptions,
+  useSecretsOptions,
   useVolumeOptions,
 } from "@/hooks/options";
 import Stack from "@/components/ui/stack/Stack";
@@ -76,6 +77,7 @@ import {
   type ContainerInputData,
 } from "@/forms/validation";
 import { useTenantConfig } from "@/contexts/TenantConfig";
+import FileModeSelector from "@/components/ui/file-permissions/FileModeSelector";
 
 export const restartPolicyOptions = [
   { value: "no", label: "No" },
@@ -205,6 +207,7 @@ const mapCreateContainerToInput = (
     command,
     entrypoint,
     healthcheckTest,
+    secretRefs,
     ...restWithPairs
   } = data;
   const rest = omit(
@@ -221,6 +224,7 @@ const mapCreateContainerToInput = (
     "blkioDeviceReadIops",
     "blkioDeviceWriteIops",
     "fileMounts",
+    "secretRefs",
   ) as Omit<
     ContainerInputData,
     | "labels"
@@ -235,6 +239,7 @@ const mapCreateContainerToInput = (
     | "blkioDeviceReadIops"
     | "blkioDeviceWriteIops"
     | "fileMounts"
+    | "secretRefs"
     | "env"
     | "image"
     | "deviceRequests"
@@ -271,6 +276,13 @@ const mapCreateContainerToInput = (
       : undefined,
     deviceRequests: mapDeviceRequests(deviceRequests),
     fileMounts,
+    secretRefs: secretRefs?.map((secretRef) => ({
+      secretId: secretRef.secretId,
+      target: secretRef.target?.trim() || null,
+      uid: secretRef.uid ?? null,
+      gid: secretRef.gid ?? null,
+      mode: secretRef.mode ?? null,
+    })),
     labelKeys,
     labelValues,
     storageOptKeys,
@@ -303,7 +315,8 @@ type ContainerOptionsQueryRef = Parameters<
   Parameters<typeof useNetworkOptions>[0] &
   Parameters<typeof useVolumeOptions>[0] &
   Parameters<typeof useFilesOptions>[0] &
-  Parameters<typeof useAllowedRegistriesOptions>[0];
+  Parameters<typeof useAllowedRegistriesOptions>[0] &
+  Parameters<typeof useSecretsOptions>[0];
 
 type BaseSectionProps = {
   form: UseFormReturn<ContainerInputData>;
@@ -3281,6 +3294,296 @@ const FileMountsSection = ({
   );
 };
 
+type SecretRefError = {
+  secretId?: { message?: string };
+  target?: { message?: string };
+  uid?: { message?: string };
+  gid?: { message?: string };
+  mode?: { message?: string };
+};
+
+const SecretsSection = ({
+  form,
+  queryRef,
+  open,
+  onToggle,
+}: SectionWithQueryProps) => {
+  const [selectedSecret, setSelectedSecret] = useState(0);
+
+  const {
+    control,
+    register,
+    formState: { errors },
+  } = form;
+
+  const secrets = useFieldArray({
+    control,
+    name: "secretRefs",
+    keyName: "key",
+  });
+
+  const watched =
+    useWatch({
+      control,
+      name: "secretRefs",
+    }) ?? [];
+
+  const secretOptions = useSecretsOptions(queryRef);
+  const secretRefErrors = errors.secretRefs as SecretRefError[] | undefined;
+
+  const removeSecret = (index: number) => {
+    secrets.remove(index);
+
+    if (selectedSecret >= index && selectedSecret > 0) {
+      setSelectedSecret(selectedSecret - 1);
+    }
+  };
+
+  return (
+    <Section open={open} onToggle={onToggle} label={messages.secretsLabel}>
+      {secrets.fields.length === 0 ? (
+        <FormRow
+          id="secrets"
+          label={
+            <FormattedMessage
+              id="forms.CreateContainer.secretsLabel"
+              defaultMessage="Secrets"
+            />
+          }
+        >
+          <div className="border rounded p-3">
+            <Button
+              variant="outline-primary"
+              type="button"
+              onClick={() => {
+                secrets.append({
+                  secretId: "",
+                  target: "",
+                  uid: undefined,
+                  gid: undefined,
+                  mode: undefined,
+                } as never);
+
+                setSelectedSecret(0);
+              }}
+            >
+              <FormattedMessage
+                id="forms.CreateContainer.addSecretButton"
+                defaultMessage="Add Secret"
+              />
+            </Button>
+          </div>
+        </FormRow>
+      ) : (
+        <div className="d-flex align-items-stretch gap-4 mt-2">
+          <div className="border-end pe-5">
+            <Stack gap={1}>
+              {secrets.fields.map((field, index) => (
+                <Button
+                  key={field.key}
+                  variant="light"
+                  type="button"
+                  className={`containerListItem ${
+                    selectedSecret === index ? "active" : ""
+                  }`}
+                  onClick={() => setSelectedSecret(index)}
+                >
+                  <FormattedMessage
+                    id="forms.CreateContainer.secretReferenceIndex"
+                    defaultMessage="Secret {index}"
+                    values={{ index: index + 1 }}
+                  />
+                </Button>
+              ))}
+
+              <Button
+                variant="link"
+                type="button"
+                className="text-start text-decoration-none px-3 py-2"
+                onClick={() => {
+                  secrets.append({
+                    secretId: "",
+                    target: "",
+                    uid: undefined,
+                    gid: undefined,
+                    mod: undefined,
+                  } as never);
+
+                  setSelectedSecret(secrets.fields.length);
+                }}
+              >
+                <Icon icon="plus" className="me-2" />
+                <FormattedMessage
+                  id="forms.CreateContainer.addSecretButton"
+                  defaultMessage="Add Secret"
+                />
+              </Button>
+            </Stack>
+          </div>
+
+          <div className="flex-grow-1 ps-2 w-75" style={{ minWidth: 0 }}>
+            {secrets.fields[selectedSecret] &&
+              (() => {
+                const error = secretRefErrors?.[selectedSecret];
+                const excludedIds = watched.flatMap((s, idx) =>
+                  idx !== selectedSecret && s?.secretId ? [s.secretId] : [],
+                );
+                const availableSecretOptions = secretOptions.filter(
+                  (option) => !excludedIds.includes(option.value),
+                );
+
+                return (
+                  <Stack key={secrets.fields[selectedSecret].key} gap={2}>
+                    <FieldHelp id="secretId">
+                      <FormRow
+                        id={`secret-ref-secret-${selectedSecret}`}
+                        label={
+                          <FormattedMessage
+                            id="forms.CreateContainer.secretSelectLabel"
+                            defaultMessage="Secret"
+                          />
+                        }
+                      >
+                        <SelectFormField
+                          control={control}
+                          options={availableSecretOptions}
+                          name={
+                            `secretRefs.${selectedSecret}.secretId` as never
+                          }
+                          inputId={`secret-ref-secret-${selectedSecret}`}
+                          isClearable
+                        />
+                        <FormFeedback feedback={error?.secretId?.message} />
+                      </FormRow>
+                    </FieldHelp>
+
+                    <FieldHelp id="secretTarget">
+                      <FormRow
+                        id={`secret-ref-target-${selectedSecret}`}
+                        label={
+                          <FormattedMessage
+                            id="forms.CreateContainer.secretTargetLabel"
+                            defaultMessage="Target File"
+                          />
+                        }
+                      >
+                        <Form.Control
+                          id={`secret-ref-target-${selectedSecret}`}
+                          {...register(
+                            `secretRefs.${selectedSecret}.target` as never,
+                          )}
+                          isInvalid={!!error?.target}
+                        />
+                        <FormFeedback feedback={error?.target?.message} />
+                      </FormRow>
+                    </FieldHelp>
+
+                    <FieldHelp id="secretUid">
+                      <FormRow
+                        id={`secret-ref-uid-${selectedSecret}`}
+                        label={
+                          <FormattedMessage
+                            id="forms.CreateContainer.secretUidLabel"
+                            defaultMessage="UID"
+                          />
+                        }
+                      >
+                        <Form.Control
+                          id={`secret-ref-uid-${selectedSecret}`}
+                          type="number"
+                          min={0}
+                          step={1}
+                          {...register(
+                            `secretRefs.${selectedSecret}.uid` as never,
+                            {
+                              setValueAs: (v: string) =>
+                                v === "" ? undefined : Number(v),
+                            },
+                          )}
+                          isInvalid={!!error?.uid}
+                          placeholder="e.g., 1000"
+                        />
+                        <FormFeedback feedback={error?.uid?.message} />
+                      </FormRow>
+                    </FieldHelp>
+
+                    <FieldHelp id="secretGid">
+                      <FormRow
+                        id={`secret-ref-gid-${selectedSecret}`}
+                        label={
+                          <FormattedMessage
+                            id="forms.CreateContainer.secretGidLabel"
+                            defaultMessage="GID"
+                          />
+                        }
+                      >
+                        <Form.Control
+                          id={`secret-ref-gid-${selectedSecret}`}
+                          type="number"
+                          min={0}
+                          step={1}
+                          {...register(
+                            `secretRefs.${selectedSecret}.gid` as never,
+                            {
+                              setValueAs: (v: string) =>
+                                v === "" ? undefined : Number(v),
+                            },
+                          )}
+                          isInvalid={!!error?.gid}
+                          placeholder="e.g., 1000"
+                        />
+                        <FormFeedback feedback={error?.gid?.message} />
+                      </FormRow>
+                    </FieldHelp>
+
+                    <FieldHelp id="secretMod" itemsAlignment="center">
+                      <FormRow
+                        id={`secret-ref-mode-${selectedSecret}`}
+                        label={
+                          <FormattedMessage
+                            id="forms.CreateContainer.secretPermissionsLabel"
+                            defaultMessage="File Permissions"
+                          />
+                        }
+                      >
+                        <Controller
+                          control={control}
+                          name={`secretRefs.${selectedSecret}.mode` as never}
+                          render={({ field }) => (
+                            <FileModeSelector
+                              idPrefix={`secret-ref-${selectedSecret}-mode`}
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          )}
+                        />
+                        <FormFeedback feedback={error?.mode?.message} />
+                      </FormRow>
+                    </FieldHelp>
+
+                    <div className="pt-3 mt-2 d-flex justify-content-end">
+                      <Button
+                        variant="outline-danger"
+                        type="button"
+                        onClick={() => removeSecret(selectedSecret)}
+                      >
+                        <Icon icon="delete" className="me-2" />
+                        <FormattedMessage
+                          id="forms.CreateContainer.removeSecretReferenceButton"
+                          defaultMessage="Remove Secret"
+                        />
+                      </Button>
+                    </div>
+                  </Stack>
+                );
+              })()}
+          </div>
+        </div>
+      )}
+    </Section>
+  );
+};
+
 type CreateContainerProps = {
   queryRef: ContainerOptionsQueryRef;
   isLoading?: boolean;
@@ -3407,6 +3710,13 @@ const CreateContainer = ({
           form={form}
           open={isSectionOpen("logging")}
           onToggle={() => toggleSection("logging")}
+        />
+
+        <SecretsSection
+          form={form}
+          queryRef={queryRef}
+          open={isSectionOpen("secrets")}
+          onToggle={() => toggleSection("secrets")}
         />
       </div>
 

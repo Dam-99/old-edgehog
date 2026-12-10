@@ -1072,6 +1072,79 @@ const fieldExplanations = defineMessages({
     id: "forms.fieldExplanation.fileMounts.example",
     defaultMessage: "/etc/config/app.json",
   },
+  secretsTitle: {
+    id: "forms.fieldExplanation.secrets.title",
+    defaultMessage: "Secrets",
+  },
+  secretsDescription: {
+    id: "forms.fieldExplanation.secrets.description",
+    defaultMessage:
+      "Expose secrets as files inside the container, optionally customizing the target path, owner UID/GID, and file permissions.",
+  },
+  secretsExample: {
+    id: "forms.fieldExplanation.secrets.example",
+    defaultMessage: "db-password -> /run/secrets/db_password",
+  },
+  secretIdTitle: {
+    id: "forms.fieldExplanation.secretReference.secretId.title",
+    defaultMessage: "Secret",
+  },
+  secretIdDescription: {
+    id: "forms.fieldExplanation.secretReference.secretId.description",
+    defaultMessage: "Select the secret to mount into the container.",
+  },
+  secretTargetTitle: {
+    id: "forms.fieldExplanation.secretReference.target.title",
+    defaultMessage: "Target File",
+  },
+  secretTargetDescription: {
+    id: "forms.fieldExplanation.secretReference.target.description",
+    defaultMessage:
+      "File path inside the container where the secret value is mounted. Leave empty to use the default secret path.",
+  },
+  secretTargetExample: {
+    id: "forms.fieldExplanation.secretReference.target.example",
+    defaultMessage: "/run/secrets/db_password",
+  },
+  secretUidTitle: {
+    id: "forms.fieldExplanation.secretReference.uid.title",
+    defaultMessage: "UID",
+  },
+  secretUidDescription: {
+    id: "forms.fieldExplanation.secretReference.uid.description",
+    defaultMessage:
+      "Numeric user ID that owns the mounted secret file inside the container.",
+  },
+  secretUidExample: {
+    id: "forms.fieldExplanation.secretReference.uid.example",
+    defaultMessage: "1000",
+  },
+  secretGidTitle: {
+    id: "forms.fieldExplanation.secretReference.gid.title",
+    defaultMessage: "GID",
+  },
+  secretGidDescription: {
+    id: "forms.fieldExplanation.secretReference.gid.description",
+    defaultMessage:
+      "Numeric group ID that owns the mounted secret file inside the container.",
+  },
+  secretGidExample: {
+    id: "forms.fieldExplanation.secretReference.gid.example",
+    defaultMessage: "1000",
+  },
+  secretModTitle: {
+    id: "forms.fieldExplanation.secretReference.mod.title",
+    defaultMessage: "File Permissions",
+  },
+  secretModDescription: {
+    id: "forms.fieldExplanation.secretReference.mod.description",
+    defaultMessage:
+      "POSIX file permission mode applied to the mounted secret file.",
+  },
+  secretModExample: {
+    id: "forms.fieldExplanation.secretReference.mod.example",
+    defaultMessage: "0400",
+  },
 });
 
 export { fieldExplanations };

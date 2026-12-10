@@ -480,6 +480,10 @@ const messages = defineMessages({
     id: "components.apps.containers.container-details.ContainerDetails.driverOptions",
     defaultMessage: "Driver Options",
   },
+  secretsLabel: {
+    id: "components.apps.containers.container-details.ContainerDetails.secretsLabel",
+    defaultMessage: "Secrets",
+  },
 });
 
 const CONTAINER_DETAILS_FRAGMENT = graphql`
@@ -675,7 +679,8 @@ type SectionKey =
   | "logging"
   | "deviceMappings"
   | "deviceRequests"
-  | "fileMounts";
+  | "fileMounts"
+  | "secrets";
 
 const sectionsList: SectionKey[] = [
   "image",
@@ -691,6 +696,7 @@ const sectionsList: SectionKey[] = [
   "blkio",
   "logging",
   "fileMounts",
+  "secrets",
 ];
 
 type SectionProps = {
