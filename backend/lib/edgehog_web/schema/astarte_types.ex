@@ -369,6 +369,32 @@ defmodule EdgehogWeb.Schema.AstarteTypes do
     end
   end
 
+  @desc "Describes the status of a secret on a device."
+  object :secret_status do
+    @desc "The secret id."
+    field :id, :string
+
+    @desc "The secret status, can be :received, :missing, :created or :error"
+    field :status, :string do
+      resolve fn secret_status, _, _ ->
+        {:ok, format_status(secret_status.status)}
+      end
+    end
+  end
+
+  @desc "Describes the status of a secret reference on a device."
+  object :secret_ref_status do
+    @desc "The secret reference id."
+    field :id, :string
+
+    @desc "The secret reference status, can be :received, :missing, :available or :error"
+    field :status, :string do
+      resolve fn secret_ref_status, _, _ ->
+        {:ok, format_status(secret_ref_status.status)}
+      end
+    end
+  end
+
   defp format_status(nil), do: nil
   defp format_status(value) when is_atom(value), do: value |> Atom.to_string() |> Macro.camelize()
 end

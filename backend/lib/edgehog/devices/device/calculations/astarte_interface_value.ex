@@ -115,6 +115,18 @@ defmodule Edgehog.Devices.Device.Calculations.AstarteInterfaceValue do
                               Edgehog.Astarte.Device.AvailableImagePolicies
                             )
 
+  @available_secrets Application.compile_env(
+                       :edgehog,
+                       :astarte_available_secrets_module,
+                       Edgehog.Astarte.Device.AvailableSecrets
+                     )
+
+  @available_secret_refs Application.compile_env(
+                           :edgehog,
+                           :astarte_available_secret_refs_module,
+                           Edgehog.Astarte.Device.AvailableSecretRefs
+                         )
+
   @base_image Application.compile_env(
                 :edgehog,
                 :astarte_base_image_module,
@@ -181,6 +193,8 @@ defmodule Edgehog.Devices.Device.Calculations.AstarteInterfaceValue do
   defp value_id_to_fetch_fun(:available_network_options), do: &@available_network_options.get/2
   defp value_id_to_fetch_fun(:available_public_keys), do: &@available_public_keys.get/2
   defp value_id_to_fetch_fun(:available_image_policies), do: &@available_image_policies.get/2
+  defp value_id_to_fetch_fun(:available_secrets), do: &@available_secrets.get/2
+  defp value_id_to_fetch_fun(:available_secret_refs), do: &@available_secret_refs.get/2
   defp value_id_to_fetch_fun(:base_image_info), do: &@base_image.get/2
   defp value_id_to_fetch_fun(:hardware_info), do: &@hardware_info.get/2
   defp value_id_to_fetch_fun(:file_transfer_capabilities), do: &@file_transfer_capabilities.get/2

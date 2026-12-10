@@ -9588,6 +9588,10 @@ type Device implements Node {
 
   availableImagePolicies: [ImagePolicyStatus!]
 
+  availableSecrets: [SecretStatus!]
+
+  availableSecretRefs: [SecretRefStatus!]
+
   batteryStatus: [BatterySlot!]
 
   hardwareInfo: HardwareInfo
@@ -14235,5 +14239,23 @@ type ImagePolicyStatus {
   id: String
 
   "The status of the image policy on the device."
+  status: String
+}
+
+"Describes the status of a secret on a device."
+type SecretStatus {
+  "The secret id."
+  id: String
+
+  "The secret status, can be :received, :missing, :created or :error"
+  status: String
+}
+
+"Describes the status of a secret reference on a device."
+type SecretRefStatus {
+  "The secret reference id."
+  id: String
+
+  "The secret reference status, can be :received, :missing, :available or :error"
   status: String
 }

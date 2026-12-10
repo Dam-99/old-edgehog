@@ -506,6 +506,42 @@ defmodule Edgehog.Devices.Device do
       manual ManualActions.SendCreateNetworkOptions
     end
 
+    update :send_create_secret_request do
+      description "Send a create secret request to the device."
+
+      argument :secret, :struct do
+        constraints instance_of: Edgehog.Containers.Secret
+        description "The new secret for the device."
+        allow_nil? false
+      end
+
+      argument :deployment, :struct do
+        constraints instance_of: Deployment
+        description "The deployment in which this device request is used."
+        allow_nil? false
+      end
+
+      manual ManualActions.SendCreateSecret
+    end
+
+    update :send_create_secret_ref_request do
+      description "Send a create secret reference request to the device."
+
+      argument :secret_ref, :struct do
+        constraints instance_of: Edgehog.Containers.SecretRef
+        description "The new secret reference for the device."
+        allow_nil? false
+      end
+
+      argument :deployment, :struct do
+        constraints instance_of: Deployment
+        description "The deployment in which this device request is used."
+        allow_nil? false
+      end
+
+      manual ManualActions.SendCreateSecretRef
+    end
+
     update :send_release_command do
       description "Sends a command for the given application release."
 
@@ -822,6 +858,16 @@ defmodule Edgehog.Devices.Device do
     calculate :available_image_policies, {:array, Types.ImagePolicyStatus} do
       public? true
       calculation {Calculations.AstarteInterfaceValue, value_id: :available_image_policies}
+    end
+
+    calculate :available_secrets, {:array, Types.SecretStatus} do
+      public? true
+      calculation {Calculations.AstarteInterfaceValue, value_id: :available_secrets}
+    end
+
+    calculate :available_secret_refs, {:array, Types.SecretRefStatus} do
+      public? true
+      calculation {Calculations.AstarteInterfaceValue, value_id: :available_secret_refs}
     end
 
     calculate :battery_status, {:array, BatterySlot} do

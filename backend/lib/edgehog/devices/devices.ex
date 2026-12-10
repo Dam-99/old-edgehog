@@ -137,6 +137,14 @@ defmodule Edgehog.Devices do
         action: :send_create_deployment_request,
         args: [:deployment]
 
+      define :send_create_secret_request,
+        action: :send_create_secret_request,
+        args: [:secret, :deployment]
+
+      define :send_create_secret_ref_request,
+        action: :send_create_secret_ref_request,
+        args: [:secret_ref, :deployment]
+
       define :send_release_command,
         action: :send_release_command,
         args: [:release, :command]
