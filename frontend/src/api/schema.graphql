@@ -9250,6 +9250,10 @@ type Device implements Node {
 
   availableNetworkOptions: [NetworkOptionStatus!]
 
+  availablePublicKeys: [PublicKeyStatus!]
+
+  availableImagePolicies: [ImagePolicyStatus!]
+
   batteryStatus: [BatterySlot!]
 
   hardwareInfo: HardwareInfo
@@ -13856,4 +13860,22 @@ type NetworkOptionStatus {
 
   "The network options status."
   status: AvailableNetworkOptionStatus
+}
+
+"Describe the available public keys on the device."
+type PublicKeyStatus {
+  "The public key fingerprint (key id)."
+  id: String
+
+  "The status of the public key on the device."
+  status: String
+}
+
+"Describe the available image policies on the device."
+type ImagePolicyStatus {
+  "The image policy registry id."
+  id: String
+
+  "The status of the image policy on the device."
+  status: String
 }
