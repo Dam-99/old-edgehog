@@ -160,11 +160,11 @@ jobs:
           cache-to: type=gha,mode=max,scope=edgehog-${{ inputs.component }}
           provenance: ${{ env.PUBLISH == 'true' && vars.DOCKER_ATTESTATIONS != 'false' }}
 
-      - name: Generate artifact attestation
-        if: env.PUBLISH == 'true' && vars.DOCKER_ATTESTATIONS != 'false'
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ${{ env.REGISTRY == 'docker.io' && 'index.docker.io' || env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/edgehog-${{ inputs.component }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
-          create-storage-record: false
+      # - name: Generate artifact attestation
+      #   if: env.PUBLISH == 'true' && vars.DOCKER_ATTESTATIONS != 'false'
+      #   uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      #   with:
+      #     subject-name: ${{ env.REGISTRY == 'docker.io' && 'index.docker.io' || env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/edgehog-${{ inputs.component }}
+      #     subject-digest: ${{ steps.build.outputs.digest }}
+      #     push-to-registry: true
+      #     create-storage-record: false
