@@ -30,6 +30,7 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
   alias Edgehog.Containers.Container
   alias Edgehog.Containers.DeviceMapping
   alias Edgehog.Containers.DeviceRequest
+  alias Edgehog.Containers.EnvFile
   alias Edgehog.Containers.FileBind
   alias Edgehog.Containers.Image
   alias Edgehog.Containers.Network
@@ -515,6 +516,163 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
       |> response(200)
 
       assert {:error, _} = Ash.get(Image.Deployment, image_deployment.id, tenant: tenant)
+    end
+
+    test "AvailableImages path_removed trigger removes image_deployment", context do
+      %{device: device, tenant: tenant} = context
+
+      release =
+        release_fixture(containers: 1, tenant: tenant)
+
+      deployment =
+        [tenant: tenant, device_id: device.id, release_id: release.id, state: :stopped]
+        |> deployment_fixture()
+        |> Ash.load!(container_deployments: [:image_deployment])
+
+      [container_deployment] = deployment.container_deployments
+      image_deployment = container_deployment.image_deployment
+
+      post_path_removed(
+        context,
+        "AvailableImages",
+        "/" <> image_deployment.image_id <> "/pulled"
+      )
+
+      assert {:error, _} = Ash.get(Image.Deployment, image_deployment.id, tenant: tenant)
+    end
+
+    test "AvailableNetworks path_removed trigger removes network_deployment", context do
+      %{device: device, tenant: tenant} = context
+
+      network_deployment = network_deployment_fixture(tenant: tenant, device_id: device.id)
+
+      post_path_removed(
+        context,
+        "AvailableNetworks",
+        "/" <> network_deployment.network_id <> "/created"
+      )
+
+      assert {:error, _} = Ash.get(Network.Deployment, network_deployment.id, tenant: tenant)
+    end
+
+    test "AvailableVolumes path_removed trigger removes volume_deployment", context do
+      %{device: device, tenant: tenant} = context
+
+      volume_deployment = volume_deployment_fixture(tenant: tenant, device_id: device.id)
+
+      post_path_removed(
+        context,
+        "AvailableVolumes",
+        "/" <> volume_deployment.volume_id <> "/created"
+      )
+
+      assert {:error, _} = Ash.get(Volume.Deployment, volume_deployment.id, tenant: tenant)
+    end
+
+    test "AvailableDeviceMappings path_removed trigger removes device_mapping_deployment",
+         context do
+      %{device: device, tenant: tenant} = context
+
+      device_mapping_deployment =
+        device_mapping_deployment_fixture(tenant: tenant, device_id: device.id)
+
+      post_path_removed(
+        context,
+        "AvailableDeviceMappings",
+        "/" <> device_mapping_deployment.device_mapping_id <> "/present"
+      )
+
+      assert {:error, _} =
+               Ash.get(DeviceMapping.Deployment, device_mapping_deployment.id, tenant: tenant)
+    end
+
+    test "AvailableDeviceRequests path_removed trigger removes device_request_deployment",
+         context do
+      %{device: device, tenant: tenant} = context
+
+      device_request_deployment =
+        device_request_deployment_fixture(tenant: tenant, device_id: device.id)
+
+      post_path_removed(
+        context,
+        "AvailableDeviceRequests",
+        "/" <> device_request_deployment.device_request_id <> "/present"
+      )
+
+      assert {:error, _} =
+               Ash.get(DeviceRequest.Deployment, device_request_deployment.id, tenant: tenant)
+    end
+
+    test "AvailableFileBinds path_removed trigger removes file_bind", context do
+      %{device: device, tenant: tenant} = context
+
+      container_deployment = container_deployment_fixture(tenant: tenant, device_id: device.id)
+
+      file_mount =
+        file_mount_fixture(tenant: tenant, container_id: container_deployment.container_id)
+
+      file_bind =
+        file_bind_fixture(
+          tenant: tenant,
+          container_deployment_id: container_deployment.id,
+          file_mount_id: file_mount.id
+        )
+
+      post_path_removed(context, "AvailableFileBinds", "/" <> file_bind.id <> "/targetId")
+
+      assert {:error, _} = Ash.get(FileBind, file_bind.id, tenant: tenant)
+    end
+
+    test "AvailableEnvFiles path_removed trigger removes env_file", context do
+      %{device: device, tenant: tenant} = context
+
+      container_deployment = container_deployment_fixture(tenant: tenant, device_id: device.id)
+
+      env_file =
+        Ash.create!(
+          EnvFile,
+          %{
+            container_deployment_id: container_deployment.id,
+            device_id: device.id,
+            file_name: "config.env"
+          },
+          tenant: tenant
+        )
+
+      post_path_removed(context, "AvailableEnvFiles", "/" <> env_file.id <> "/present")
+
+      assert {:error, _} = Ash.get(EnvFile, env_file.id, tenant: tenant)
+    end
+
+    test "AvailableContainers path_removed trigger removes container_deployment", context do
+      %{device: device, tenant: tenant} = context
+
+      release = release_fixture(containers: 1, tenant: tenant)
+
+      deployment =
+        [tenant: tenant, device_id: device.id, release_id: release.id, state: :stopped]
+        |> deployment_fixture()
+        |> Ash.load!(:container_deployments)
+
+      [container_deployment] = deployment.container_deployments
+
+      post_path_removed(
+        context,
+        "AvailableContainers",
+        "/" <> container_deployment.container_id <> "/status"
+      )
+
+      assert {:error, _} = Ash.get(Container.Deployment, container_deployment.id, tenant: tenant)
+    end
+
+    test "AvailableDeployments path_removed trigger removes deployment", context do
+      %{device: device, tenant: tenant} = context
+
+      deployment = deployment_fixture(tenant: tenant, device_id: device.id, state: :stopped)
+
+      post_path_removed(context, "AvailableDeployments", "/" <> deployment.id <> "/status")
+
+      assert {:error, _} = Ash.get(Deployment, deployment.id, tenant: tenant)
     end
 
     test "AvailableNetworks with true marks network as available", context do
@@ -1235,6 +1393,27 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
 
       assert {:error, _} = Ash.get(Container.Deployment, container_deployment.id, tenant: tenant)
     end
+  end
+
+  defp post_path_removed(
+         %{conn: conn, realm: realm, device: device, tenant: tenant},
+         interface,
+         path
+       ) do
+    event = %{
+      device_id: device.device_id,
+      event: %{
+        type: "path_removed",
+        interface: "io.edgehog.devicemanager.apps." <> interface,
+        path: path
+      },
+      timestamp: DateTime.to_iso8601(DateTime.utc_now())
+    }
+
+    conn
+    |> put_req_header("astarte-realm", realm.name)
+    |> post(Routes.astarte_trigger_path(conn, :process_event, tenant.slug), event)
+    |> response(200)
   end
 
   defp set_ready(%Image.Deployment{} = deployment),

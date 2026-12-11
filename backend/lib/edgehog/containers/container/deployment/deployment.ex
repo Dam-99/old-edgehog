@@ -379,6 +379,7 @@ defmodule Edgehog.Containers.Container.Deployment do
     references do
       reference :container, on_delete: :delete
       reference :device, on_delete: :delete
+      reference :image_deployment, on_delete: :delete
     end
   end
 end

@@ -27,6 +27,7 @@ defmodule Edgehog.Triggers do
     trigger Edgehog.Triggers.DeviceDisconnected
     trigger Edgehog.Triggers.DeviceRegistered
     trigger Edgehog.Triggers.DeviceDeletionFinished
+    trigger Edgehog.Triggers.PathRemoved
   end
 
   fallback_handlers do

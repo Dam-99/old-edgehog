@@ -14,6 +14,14 @@
             "on": "incoming_data",
             "match_path": "/*",
             "value_match_operator": "*"
+        },
+        {
+            "type": "data_trigger",
+            "interface_name": "io.edgehog.devicemanager.apps.AvailableNetworks",
+            "interface_major": 0,
+            "on": "path_removed",
+            "match_path": "/*",
+            "value_match_operator": "*"
         }
     ]
     <%= if @can_use_trigger_delivery_policy do %>,
