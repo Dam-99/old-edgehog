@@ -675,8 +675,29 @@
   "components.apps.deployments.deployment-details.DeploymentDetails.envFiles": {
     "defaultMessage": "Env Files"
   },
+  "components.apps.deployments.deployment-details.DeploymentDetails.exitCode": {
+    "defaultMessage": "Exit code"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.failedHealthChecks": {
+    "defaultMessage": "Failed health checks"
+  },
   "components.apps.deployments.deployment-details.DeploymentDetails.fileBinds": {
     "defaultMessage": "File Binds"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus": {
+    "defaultMessage": "Health status"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.healthy": {
+    "defaultMessage": "Healthy"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.notReported": {
+    "defaultMessage": "Not reported"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.starting": {
+    "defaultMessage": "Starting"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.unhealthy": {
+    "defaultMessage": "Unhealthy"
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.networkOptions": {
     "defaultMessage": "Network Options"
@@ -690,11 +711,26 @@
   "components.apps.deployments.deployment-details.DeploymentDetails.none": {
     "defaultMessage": "None"
   },
+  "components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory": {
+    "defaultMessage": "Out of memory"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory.no": {
+    "defaultMessage": "No"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory.yes": {
+    "defaultMessage": "Yes"
+  },
   "components.apps.deployments.deployment-details.DeploymentDetails.outdated": {
     "defaultMessage": "Outdated"
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.releaseVersion": {
     "defaultMessage": "v.{version}"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.restartCount": {
+    "defaultMessage": "Restart count"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.runtime": {
+    "defaultMessage": "Runtime"
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.unnamed": {
     "defaultMessage": "Unnamed"

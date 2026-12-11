@@ -22,7 +22,14 @@
   min-height: 0;
 }
 
-.resource-badge,
+.resource-badge {
+  width: 100px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .event-badge {
   min-width: 10ch;
   display: inline-flex;

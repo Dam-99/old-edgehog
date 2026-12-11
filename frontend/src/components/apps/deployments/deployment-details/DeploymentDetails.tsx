@@ -37,6 +37,7 @@ import type { DeploymentDetails_fileBinds$key } from "@/api/__generated__/Deploy
 import type { DeploymentDetails_envFiles$key } from "@/api/__generated__/DeploymentDetails_envFiles.graphql";
 import type { DeploymentDetails_networkDeployments$key } from "@/api/__generated__/DeploymentDetails_networkDeployments.graphql";
 import type { DeploymentDetails_networkOptions$key } from "@/api/__generated__/DeploymentDetails_networkOptions.graphql";
+import type { DeploymentDetails_runtime$key } from "@/api/__generated__/DeploymentDetails_runtime.graphql";
 import type {
   DeploymentDetails_releaseDeploymentEvents_Subscription,
   DeploymentDetails_releaseDeploymentEvents_Subscription$data,
@@ -99,9 +100,21 @@ const DEPLOYMENT_DETAILS_CONTAINER_DEPLOYMENTS_FRAGMENT = graphql`
           ...DeploymentDetails_volumeDeployments
           ...DeploymentDetails_fileBinds
           ...DeploymentDetails_envFiles
+          ...DeploymentDetails_runtime
         }
       }
     }
+  }
+`;
+
+const DEPLOYMENT_DETAILS_RUNTIME_FRAGMENT = graphql`
+  fragment DeploymentDetails_runtime on ContainerDeployment {
+    id
+    exitCode
+    healthStatus
+    healthFailedCount
+    restartCount
+    oomKilled
   }
 `;
 
@@ -321,6 +334,9 @@ type TreeNode = {
   state?: string | null;
   isReady?: boolean | null;
   children?: TreeNode[];
+  label?: React.ReactNode;
+  value?: React.ReactNode;
+  valueClassName?: string;
 };
 
 const buildSubTree = (
@@ -368,11 +384,64 @@ interface ContainerDeploymentItemProps {
     DeploymentDetails_deviceMappingDeployments$key &
     DeploymentDetails_deviceRequestDeployments$key &
     DeploymentDetails_fileBinds$key &
-    DeploymentDetails_envFiles$key;
+    DeploymentDetails_envFiles$key &
+    DeploymentDetails_runtime$key;
   imageDeployment: any;
   containerState: string;
   isReady: boolean | null;
 }
+
+const STATUS_STYLE = "font-monospace fw-bold text-uppercase small";
+
+const getHealthStatus = (status?: string | null) => {
+  switch (status?.toLowerCase()) {
+    case "healthy":
+      return {
+        value: (
+          <FormattedMessage
+            id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.healthy"
+            defaultMessage="Healthy"
+          />
+        ),
+        text: "Healthy",
+        className: `${STATUS_STYLE} text-success`,
+      };
+    case "unhealthy":
+      return {
+        value: (
+          <FormattedMessage
+            id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.unhealthy"
+            defaultMessage="Unhealthy"
+          />
+        ),
+        text: "Unhealthy",
+        className: `${STATUS_STYLE} text-danger`,
+      };
+    case "starting":
+      return {
+        value: (
+          <FormattedMessage
+            id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.starting"
+            defaultMessage="Starting"
+          />
+        ),
+        text: "Starting",
+        className: `${STATUS_STYLE} text-warning`,
+      };
+    case "none":
+    default:
+      return {
+        value: (
+          <FormattedMessage
+            id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.notReported"
+            defaultMessage="Not reported"
+          />
+        ),
+        text: "Not reported",
+        className: `${STATUS_STYLE} text-body-tertiary`,
+      };
+  }
+};
 
 const ContainerDeploymentItem = ({
   index,
@@ -420,6 +489,11 @@ const ContainerDeploymentItem = ({
       DEPLOYMENT_DETAILS_DEVICE_REQUEST_DEPLOYMENTS_FRAGMENT,
       containerFragmentKey,
     );
+
+  const runtimeData = useFragment<DeploymentDetails_runtime$key>(
+    DEPLOYMENT_DETAILS_RUNTIME_FRAGMENT,
+    containerFragmentKey,
+  );
 
   const treeData: TreeNode[] = useMemo(() => {
     const unnamed = intl.formatMessage({
@@ -610,6 +684,123 @@ const ContainerDeploymentItem = ({
       children: [],
     };
 
+    const health = getHealthStatus(runtimeData?.healthStatus);
+    const failedChecks = runtimeData?.healthFailedCount ?? 0;
+    const exitCode = runtimeData?.exitCode ?? 0;
+    const restartCount = runtimeData?.restartCount ?? 0;
+    const oomKilled = runtimeData?.oomKilled === true;
+
+    const runtimeSubTree: TreeNode = {
+      id: `${prefix}-runtime-root`,
+      name: intl.formatMessage({
+        id: "components.apps.deployments.deployment-details.DeploymentDetails.runtime",
+        defaultMessage: "Runtime",
+      }),
+      type: "node",
+      children: [
+        {
+          id: `${prefix}-runtime-health-status`,
+          name: `${intl.formatMessage({
+            id: "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus",
+            defaultMessage: "Health status",
+          })}: ${health.text}`,
+          label: (
+            <FormattedMessage
+              id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus"
+              defaultMessage="Health status"
+            />
+          ),
+          value: health.value,
+          valueClassName: health.className,
+          type: "leaf",
+          children: [],
+        },
+        {
+          id: `${prefix}-runtime-failed-checks`,
+          name: `${intl.formatMessage({
+            id: "components.apps.deployments.deployment-details.DeploymentDetails.failedHealthChecks",
+            defaultMessage: "Failed health checks",
+          })}: ${failedChecks}`,
+          label: (
+            <FormattedMessage
+              id="components.apps.deployments.deployment-details.DeploymentDetails.failedHealthChecks"
+              defaultMessage="Failed health checks"
+            />
+          ),
+          value: failedChecks,
+          valueClassName:
+            failedChecks > 0 ? "text-danger" : "text-body-secondary",
+          type: "leaf",
+          children: [],
+        },
+        {
+          id: `${prefix}-runtime-exit-code`,
+          name: `${intl.formatMessage({
+            id: "components.apps.deployments.deployment-details.DeploymentDetails.exitCode",
+            defaultMessage: "Exit code",
+          })}: ${exitCode}`,
+          label: (
+            <FormattedMessage
+              id="components.apps.deployments.deployment-details.DeploymentDetails.exitCode"
+              defaultMessage="Exit code"
+            />
+          ),
+          value: exitCode,
+          valueClassName:
+            exitCode !== 0 ? "text-danger" : "text-body-secondary",
+          type: "leaf",
+          children: [],
+        },
+        {
+          id: `${prefix}-runtime-restart-count`,
+          name: `${intl.formatMessage({
+            id: "components.apps.deployments.deployment-details.DeploymentDetails.restartCount",
+            defaultMessage: "Restart count",
+          })}: ${restartCount}`,
+          label: (
+            <FormattedMessage
+              id="components.apps.deployments.deployment-details.DeploymentDetails.restartCount"
+              defaultMessage="Restart count"
+            />
+          ),
+          value: restartCount,
+          valueClassName:
+            restartCount === 0 ? "text-body-secondary" : undefined,
+          type: "leaf",
+          children: [],
+        },
+        {
+          id: `${prefix}-runtime-oom-killed`,
+          name: `${intl.formatMessage({
+            id: "components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory",
+            defaultMessage: "Out of memory",
+          })}: ${oomKilled ? "Yes" : "No"}`,
+          label: (
+            <FormattedMessage
+              id="components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory"
+              defaultMessage="Out of memory"
+            />
+          ),
+          value: oomKilled ? (
+            <FormattedMessage
+              id="components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory.yes"
+              defaultMessage="Yes"
+            />
+          ) : (
+            <FormattedMessage
+              id="components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory.no"
+              defaultMessage="No"
+            />
+          ),
+          valueClassName: `${STATUS_STYLE} ${
+            oomKilled ? "text-danger" : "text-body-tertiary"
+          }`,
+          type: "leaf",
+          children: [],
+        },
+      ],
+    };
+
     return [
       {
         id: `${prefix}-root`,
@@ -625,6 +816,7 @@ const ContainerDeploymentItem = ({
         isReady,
         children: [
           imageTreeNode,
+          runtimeSubTree,
           deviceRequestsSubTree,
           deviceMappingsSubTree,
           volumeSubTree,
@@ -643,6 +835,7 @@ const ContainerDeploymentItem = ({
     volumeData,
     deviceMappingData,
     deviceRequestData,
+    runtimeData,
     imageDeployment,
     containerState,
     isReady,
@@ -678,7 +871,16 @@ const ContainerDeploymentItem = ({
       {...required}
       {...handlers}
       renderNode={({ node, onToggle }) => {
-        const { state, isReady, name, detail, type } = node.data ?? {};
+        const {
+          state,
+          isReady,
+          name,
+          detail,
+          type,
+          label,
+          value,
+          valueClassName,
+        } = node.data ?? {};
         const isNode = type === "node";
 
         return (
@@ -700,18 +902,33 @@ const ContainerDeploymentItem = ({
                 <Icon icon="caretDown" />
               </span>
             )}
-            <span
-              className={`flex-grow-1 text-truncate ${isNode ? "fw-bold" : ""}`}
-              style={{ minWidth: 0 }}
-              title={detail ? `${name}\n${detail}` : name}
-            >
-              <span className="d-block text-truncate">{name}</span>
-              {detail && (
-                <span className="d-block text-truncate small text-body-secondary">
-                  {detail}
+            {label != null ? (
+              <div
+                className="d-flex align-items-center justify-content-between flex-grow-1"
+                style={{ minWidth: 0 }}
+                title={name}
+              >
+                <span className="text-truncate me-2">{label}</span>
+                <span
+                  className={`text-truncate flex-shrink-0 ${valueClassName ?? ""}`.trim()}
+                >
+                  {value}
                 </span>
-              )}
-            </span>
+              </div>
+            ) : (
+              <span
+                className={`flex-grow-1 text-truncate ${isNode ? "fw-bold" : ""}`}
+                style={{ minWidth: 0 }}
+                title={detail ? `${name}\n${detail}` : name}
+              >
+                <span className="d-block text-truncate">{name}</span>
+                {detail && (
+                  <span className="d-block text-truncate small text-body-secondary">
+                    {detail}
+                  </span>
+                )}
+              </span>
+            )}
 
             <ResourceState state={state} isReady={isReady} />
           </div>

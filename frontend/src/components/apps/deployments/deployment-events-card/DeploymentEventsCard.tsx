@@ -396,11 +396,11 @@ const eventTypeMessages = defineMessages<EventStatus>({
 });
 
 const ResourceTypeBadge = ({ resourceType }: { resourceType: string }) => (
-  <div className="d-flex align-items-center">
+  <div className="d-flex align-items-center flex-shrink-0">
     <Badge
       bg="light"
       text="dark"
-      className="me-1 border resource-badge"
+      className="border resource-badge"
       data-testid="event-resource-type"
     >
       {isResourceEventType(resourceType) ? (
@@ -416,11 +416,11 @@ const EventType = ({ eventType }: { eventType: string }) => {
   const variant = getEventTypeVariant(eventType);
 
   return (
-    <div className="d-flex align-items-center">
+    <div className="d-flex align-items-center flex-shrink-0">
       <Badge
         bg={variant}
         text={variant === "warning" ? "dark" : undefined}
-        className="me-2 event-badge"
+        className="event-badge"
         data-testid="event-status-type"
       >
         {isEventStatus(eventType) ? (
@@ -443,7 +443,7 @@ const Timestamp = ({ children }: TimestampProps): React.ReactElement => {
     : children.toISOString();
 
   return (
-    <small className="text-secondary font-monospace me-2">{`${formattedTimestamp}`}</small>
+    <small className="text-secondary font-monospace text-nowrap flex-shrink-0">{`${formattedTimestamp}`}</small>
   );
 };
 
