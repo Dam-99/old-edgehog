@@ -58,6 +58,8 @@ defmodule EdgehogWeb.AdminAPI.AuthTest do
     stub(Edgehog.Containers.Reconciler, :register_device, fn _device, _tenant -> :ok end)
     stub(Edgehog.Containers.Reconciler, :stop_device, fn _device, _tenant -> :ok end)
     stub(Edgehog.Containers.Reconciler, :start_link, fn _opts -> :ok end)
+    stub(Edgehog.Secrets, :create_tenant_kek, fn _slug -> :ok end)
+
     {:ok, path: ~p"/admin-api/v1/tenants"}
   end
 

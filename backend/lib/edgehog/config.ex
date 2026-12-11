@@ -239,6 +239,51 @@ defmodule Edgehog.Config do
     type: :boolean,
     default: true
 
+  @envdoc """
+  The Vault/OpenBao URL endpoint.
+  Defaults to `http://localhost:8200`
+  """
+  app_env :vault_url, :edgehog, :vault_url,
+    os_env: "EDGEHOG_VAULT_URL",
+    type: :binary,
+    default: "http://localhost:8200"
+
+  @envdoc """
+  Token to authenticate with Vault/OpenBao.
+  """
+  app_env :vault_token, :edgehog, :vault_token,
+    os_env: "EDGEHOG_VAULT_TOKEN",
+    type: :binary
+
+  @envdoc """
+  Base namespace in which to create all subnamespaces.
+  Defaults to `/`
+  """
+  app_env :vault_base_namespace, :edgehog, :vault_base_namespace,
+    os_env: "EDGEHOG_VAULT_BASE_NAMESPACE",
+    type: :binary,
+    default: "/"
+
+  @envdoc """
+  The mechanism to use for authenticating with Vault.
+  Defaults to :token
+  """
+  app_env :vault_authentication_mechanism, :edgehog, :vault_authentication_mechanism,
+    os_env: "EDGEHOG_VAULT_AUTHENTICATION_MECHANISM",
+    type: :atom,
+    default: :token
+
+  @doc """
+  Returns Vault authentication configuration.
+  """
+  @spec vault_authentication() :: {:ok, {:token, String.t()}} | :error
+  def vault_authentication do
+    case {vault_authentication_mechanism(), vault_token()} do
+      {{:ok, :token}, {:ok, token}} when is_binary(token) -> {:ok, {:token, token}}
+      _ -> :error
+    end
+  end
+
   @doc """
   Returns true if audit events should be logged via Logger.
   """

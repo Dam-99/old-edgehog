@@ -137,6 +137,8 @@ services:
       ADMIN_JWT_PUBLIC_KEY_PATH: /keys/admin_public.pem
       EDGEHOG_AUTHZ_PROVIDER: openfga
       EDGEHOG_OPENFGA_GRPC_ENDPOINT: openfga:8081
+      EDGEHOG_VAULT_URL: http://openbao:8200
+      EDGEHOG_VAULT_TOKEN: ${EDGEHOG_VAULT_TOKEN}
     restart: on-failure
     entrypoint: ["/bin/sh", "-c"]
     command: [". /fga-env/.env && /app/bin/server", "--"]

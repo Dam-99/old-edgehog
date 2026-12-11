@@ -49,6 +49,12 @@ defmodule Edgehog.TenantsTest do
                          |> X509.PrivateKey.to_pem()
                          |> String.trim()
 
+  setup do
+    stub(Edgehog.Secrets, :create_tenant_kek, fn _slug -> :ok end)
+
+    :ok
+  end
+
   describe "Tenants.create_tenant/1" do
     setup do
       stub(Reconciler, :reconcile, fn _tenant -> :ok end)

@@ -182,6 +182,7 @@ defmodule Edgehog.Tenants.Tenant do
   end
 
   changes do
+    change Changes.CreateTenantKEK, on: :create
     change Changes.StartReconciliation, on: :create
   end
 

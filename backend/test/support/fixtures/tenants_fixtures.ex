@@ -1,7 +1,7 @@
 #
 # This file is part of Edgehog.
 #
-# Copyright 2021 SECO Mind Srl
+# Copyright 2021 - 2026 SECO Mind Srl
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -38,6 +38,8 @@ defmodule Edgehog.TenantsFixtures do
   Generate a tenant.
   """
   def tenant_fixture(opts \\ []) do
+    Mimic.stub(Edgehog.Secrets, :create_tenant_kek, fn _slug -> :ok end)
+
     public_key =
       :secp256r1
       |> X509.PrivateKey.new_ec()
