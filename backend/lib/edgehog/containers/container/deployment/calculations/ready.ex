@@ -41,6 +41,7 @@ defmodule Edgehog.Containers.Container.Deployment.Calculations.Ready do
       network_deployments: :is_ready,
       device_mapping_deployments: :is_ready,
       device_request_deployments: :is_ready,
+      secret_deployments: :is_ready,
       file_binds: :is_ready,
       env_files: :is_ready,
       network_options: :is_ready
@@ -52,35 +53,23 @@ defmodule Edgehog.Containers.Container.Deployment.Calculations.Ready do
   end
 
   defp ready?(deployment) do
-    self = deployment.state in @ready_states
+    dependencies_ready? =
+      Enum.all?(
+        [
+          deployment.volume_deployments,
+          deployment.network_deployments,
+          deployment.device_mapping_deployments,
+          deployment.device_request_deployments,
+          deployment.secret_deployments,
+          deployment.file_binds,
+          deployment.env_files,
+          deployment.network_options
+        ],
+        fn deployments -> Enum.all?(deployments, & &1.is_ready) end
+      )
 
-    image_deployment? = deployment.image_deployment.is_ready
-    volume_deployments? = deployment.volume_deployments |> Enum.map(& &1.is_ready) |> Enum.all?()
-
-    network_deployments? =
-      deployment.network_deployments |> Enum.map(& &1.is_ready) |> Enum.all?()
-
-    device_mapping_deployments? =
-      deployment.device_mapping_deployments |> Enum.map(& &1.is_ready) |> Enum.all?()
-
-    device_request_deployments? =
-      deployment.device_request_deployments |> Enum.map(& &1.is_ready) |> Enum.all?()
-
-    file_binds? = deployment.file_binds |> Enum.map(& &1.is_ready) |> Enum.all?()
-
-    env_files? = deployment.env_files |> Enum.map(& &1.is_ready) |> Enum.all?()
-
-    network_options? =
-      deployment.network_options |> Enum.map(& &1.is_ready) |> Enum.all?()
-
-    self and
-      image_deployment? and
-      volume_deployments? and
-      network_deployments? and
-      device_mapping_deployments? and
-      device_request_deployments? and
-      file_binds? and
-      env_files? and
-      network_options?
+    deployment.state in @ready_states and
+      deployment.image_deployment.is_ready and
+      dependencies_ready?
   end
 end

@@ -21,6 +21,8 @@
 defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest do
   use EdgehogWeb.ConnCase, async: true
 
+  use Mimic
+
   import Edgehog.AstarteFixtures
   import Edgehog.ContainersFixtures
   import Edgehog.DevicesFixtures
@@ -35,7 +37,9 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
   alias Edgehog.Containers.Image
   alias Edgehog.Containers.Network
   alias Edgehog.Containers.Release.Deployment
+  alias Edgehog.Containers.Secret.Deployment, as: SecretDeployment
   alias Edgehog.Containers.Volume
+  alias Edgehog.Secrets.Client
 
   describe "process_event for deployment updates" do
     setup %{tenant: tenant} do
@@ -262,6 +266,87 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
 
       deployment = Ash.get!(Deployment, deployment.id, tenant: tenant, load: :is_ready)
       assert deployment.is_ready
+    end
+
+    test "AvailableSecrets events update and remove secret deployments", context do
+      %{conn: conn, realm: realm, device: device, tenant: tenant} = context
+
+      raw_dek = :crypto.strong_rand_bytes(32)
+
+      resp_body =
+        Jason.encode!(%{
+          "data" => %{
+            "plaintext" => Base.encode64(raw_dek),
+            "ciphertext" => "vault:v1:some-wrapped-base64"
+          }
+        })
+
+      stub(Client, :post, fn "/v1/transit/datakey/plaintext/tenant_kek", _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: resp_body}}
+      end)
+
+      secret = secret_fixture(tenant: tenant)
+
+      container =
+        container_fixture(
+          tenant: tenant,
+          secret_refs: [%{secret_id: secret.id, target: "/run/secrets/app"}]
+        )
+
+      release = release_fixture(tenant: tenant, container_ids: [container.id])
+
+      deployment =
+        deployment_fixture(
+          tenant: tenant,
+          device_id: device.id,
+          release_id: release.id,
+          state: :stopped
+        )
+
+      deployment =
+        Ash.load!(deployment, container_deployments: [:image_deployment, :secret_deployments])
+
+      [container_deployment] = deployment.container_deployments
+      [secret_deployment] = container_deployment.secret_deployments
+
+      set_ready(container_deployment.image_deployment)
+      set_ready(container_deployment)
+
+      Ash.update!(secret_deployment, %{state: :error}, action: :set_state, tenant: tenant)
+
+      deployment = Ash.get!(Deployment, deployment.id, tenant: tenant, load: :is_ready)
+      refute deployment.is_ready
+
+      path = Routes.astarte_trigger_path(conn, :process_event, tenant.slug)
+
+      deployment_event = %{
+        device_id: device.device_id,
+        event: %{
+          type: "incoming_data",
+          interface: "io.edgehog.devicemanager.apps.AvailableSecrets",
+          path: "/" <> secret.id <> "/status",
+          value: "Received"
+        },
+        timestamp: DateTime.to_iso8601(DateTime.utc_now())
+      }
+
+      build_conn()
+      |> put_req_header("astarte-realm", realm.name)
+      |> post(path, deployment_event)
+      |> response(200)
+
+      assert Ash.get!(SecretDeployment, secret_deployment.id, tenant: tenant).state == :received
+      assert Ash.get!(Deployment, deployment.id, tenant: tenant, load: :is_ready).is_ready
+
+      unset_event = put_in(deployment_event, [:event, :value], nil)
+
+      build_conn()
+      |> put_req_header("astarte-realm", realm.name)
+      |> post(path, unset_event)
+      |> response(200)
+
+      assert {:error, %Ash.Error.Invalid{}} =
+               Ash.get(SecretDeployment, secret_deployment.id, tenant: tenant)
     end
 
     test "AvailableDeployments triggers update deployment status", context do

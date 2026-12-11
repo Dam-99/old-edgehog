@@ -56,6 +56,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator do
   alias Edgehog.Containers.Image
   alias Edgehog.Containers.Network
   alias Edgehog.Containers.NetworkOption
+  alias Edgehog.Containers.Secret.Deployment, as: SecretDeployment
   alias Edgehog.Containers.Telemetry
   alias Edgehog.Containers.Volume
 
@@ -250,6 +251,13 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator do
   @impl GenServer
   def handle_info({:ready, %Network.Deployment{id: id}}, state) do
     new_state = Core.network_ready(id, state)
+
+    {:noreply, new_state, {:continue, :maybe_ready}}
+  end
+
+  @impl GenServer
+  def handle_info({:ready, %SecretDeployment{id: id}}, state) do
+    new_state = Core.secret_ready(id, state)
 
     {:noreply, new_state, {:continue, :maybe_ready}}
   end

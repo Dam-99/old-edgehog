@@ -34,6 +34,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
   alias Edgehog.Containers.Network
   alias Edgehog.Containers.NetworkOption
   alias Edgehog.Containers.NetworkOption.Provisioner, as: NetworkOptionProvisioner
+  alias Edgehog.Containers.Secret.Deployment.Provisioner, as: SecretDeploymentProvisioner
   alias Edgehog.Containers.Volume
 
   require Logger
@@ -52,6 +53,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     to_load = [
       :image_deployment,
       :network_deployments,
+      :secret_deployments,
       :volume_deployments,
       :device_mapping_deployments,
       :device_request_deployments,
@@ -66,6 +68,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
       image_deployment = Map.fetch!(container_deployment, :image_deployment)
 
       network_deployments = Map.get(container_deployment, :network_deployments, [])
+      secret_deployments = Map.get(container_deployment, :secret_deployments, [])
       volume_deployments = Map.get(container_deployment, :volume_deployments, [])
       device_mapping_deployments = Map.get(container_deployment, :device_mapping_deployments, [])
       device_request_deployments = Map.get(container_deployment, :device_request_deployments, [])
@@ -78,6 +81,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
        |> Map.put(:container_deployment, container_deployment)
        |> Map.put(:image_deployment, image_deployment)
        |> Map.put(:network_deployments, network_deployments)
+       |> Map.put(:secret_deployments, secret_deployments)
        |> Map.put(:volume_deployments, volume_deployments)
        |> Map.put(:device_mapping_deployments, device_mapping_deployments)
        |> Map.put(:device_request_deployments, device_request_deployments)
@@ -88,53 +92,27 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
   end
 
   def ready?(state) do
-    image_ready = Map.fetch!(state, :image_provisioning) == :completed
-    container_ready = Map.fetch!(state, :container_provisioning) == :completed
+    provisioning_completed? =
+      Enum.all?([:image_provisioning, :container_provisioning], fn key ->
+        Map.fetch!(state, key) == :completed
+      end)
 
-    volumes_ready =
-      state
-      |> Map.fetch!(:volumes_to_provision)
-      |> Enum.empty?()
+    no_pending_resources? =
+      Enum.all?(
+        [
+          :volumes_to_provision,
+          :networks_to_provision,
+          :secrets_to_provision,
+          :device_mappings_to_provision,
+          :device_requests_to_provision,
+          :file_binds_to_provision,
+          :env_files_to_provision,
+          :network_options_to_provision
+        ],
+        fn key -> state |> Map.fetch!(key) |> Enum.empty?() end
+      )
 
-    networks_ready =
-      state
-      |> Map.fetch!(:networks_to_provision)
-      |> Enum.empty?()
-
-    device_mappings_ready =
-      state
-      |> Map.fetch!(:device_mappings_to_provision)
-      |> Enum.empty?()
-
-    device_requests_ready =
-      state
-      |> Map.fetch!(:device_requests_to_provision)
-      |> Enum.empty?()
-
-    file_binds_ready =
-      state
-      |> Map.fetch!(:file_binds_to_provision)
-      |> Enum.empty?()
-
-    env_files_ready =
-      state
-      |> Map.fetch!(:env_files_to_provision)
-      |> Enum.empty?()
-
-    network_options_ready =
-      state
-      |> Map.fetch!(:network_options_to_provision)
-      |> Enum.empty?()
-
-    image_ready and
-      container_ready and
-      volumes_ready and
-      networks_ready and
-      device_mappings_ready and
-      device_requests_ready and
-      file_binds_ready and
-      env_files_ready and
-      network_options_ready
+    provisioning_completed? and no_pending_resources?
   end
 
   @doc """
@@ -199,6 +177,14 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     remove_matching_network = &Enum.reject(&1, id_matches)
 
     Map.update!(state, :networks_to_provision, remove_matching_network)
+  end
+
+  def secret_ready(id, state) do
+    id_matches = &(&1.id == id)
+
+    remove_matching_secret = &Enum.reject(&1, id_matches)
+
+    Map.update!(state, :secrets_to_provision, remove_matching_secret)
   end
 
   @doc """
@@ -300,12 +286,49 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     |> provision_image()
     |> provision_volumes()
     |> provision_networks()
+    |> provision_secrets()
     |> provision_device_mappings()
     |> provision_device_requests()
     |> provision_file_binds()
     |> provision_env_files()
     |> provision_network_options()
     |> provision_container()
+  end
+
+  defp provision_secrets(state) do
+    new_state = Map.put(state, :secrets_to_provision, [])
+
+    new_state
+    |> Map.get(:secret_deployments, [])
+    |> Enum.reduce(new_state, &provision_secret/2)
+  end
+
+  defp provision_secret(secret_deployment, state) do
+    %{
+      deployment: deployment,
+      tenant: tenant
+    } = state
+
+    Phoenix.PubSub.subscribe(
+      Edgehog.PubSub,
+      SecretDeploymentProvisioner.Core.topic(secret_deployment)
+    )
+
+    case SecretDeploymentProvisioner.provision(
+           secret_deployment,
+           tenant,
+           deployment: deployment
+         ) do
+      {:ok, _pid} ->
+        Map.update(state, :secrets_to_provision, [], &[secret_deployment | &1])
+
+      {:error, reason} ->
+        log_provisioner_start_failed("secret", secret_deployment.id, reason)
+
+        state
+        |> Map.put(:secret_provisioning, :failed)
+        |> Map.put(:provisioning_failed, true)
+    end
   end
 
   defp provision_image(state) do

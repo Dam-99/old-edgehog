@@ -27,13 +27,13 @@ defmodule Edgehog.Devices.Device.ManualActions.SendCreateSecretRef do
   alias Edgehog.Astarte.Device.CreateSecretRefRequest.RequestData
 
   @impl Ash.Resource.ManualUpdate
-  def update(changeset, _opts, _context) do
+  def update(changeset, _opts, %{tenant: tenant}) do
     device = changeset.data
 
     with {:ok, deployment} <- Ash.Changeset.fetch_argument(changeset, :deployment),
          {:ok, secret_ref} <- Ash.Changeset.fetch_argument(changeset, :secret_ref),
-         {:ok, secret_ref} <- Ash.load(secret_ref, [:container, :secret]),
-         {:ok, device} <- Ash.load(device, :appengine_client),
+         {:ok, secret_ref} <- Ash.load(secret_ref, [:container, :secret], tenant: tenant),
+         {:ok, device} <- Ash.load(device, :appengine_client, tenant: tenant),
          data = %RequestData{
            id: secret_ref.id,
            deploymentId: deployment.id,

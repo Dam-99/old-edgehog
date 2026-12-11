@@ -33,6 +33,7 @@ defmodule Edgehog.Triggers.IncomingData do
   alias Edgehog.Triggers.IncomingData.Handlers.AvailableNetworkOptions
   alias Edgehog.Triggers.IncomingData.Handlers.AvailableNetworks
   alias Edgehog.Triggers.IncomingData.Handlers.AvailablePublicKeys
+  alias Edgehog.Triggers.IncomingData.Handlers.AvailableSecrets
   alias Edgehog.Triggers.IncomingData.Handlers.AvailableVolumes
   alias Edgehog.Triggers.IncomingData.Handlers.ContainerEvent
   alias Edgehog.Triggers.IncomingData.Handlers.DeploymentEvent
@@ -90,6 +91,10 @@ defmodule Edgehog.Triggers.IncomingData do
 
     handler AvailableDeployments do
       filter interface: "io.edgehog.devicemanager.apps.AvailableDeployments"
+    end
+
+    handler AvailableSecrets do
+      filter interface: "io.edgehog.devicemanager.apps.AvailableSecrets"
     end
 
     handler AvailablePublicKeys do

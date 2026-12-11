@@ -30,6 +30,7 @@ defmodule Edgehog.Containers.Release.Changes.Copy do
     containers: [
       :networks,
       :file_mounts,
+      :secret_refs,
       :device_mappings,
       :device_requests,
       image: [:credentials],
@@ -152,6 +153,11 @@ defmodule Edgehog.Containers.Release.Changes.Copy do
         |> Map.drop([:id, :container_id])
       end)
 
+    secret_refs_inputs =
+      Enum.map(container.secret_refs, fn secret_ref ->
+        Map.take(secret_ref, [:target, :uid, :gid, :mod, :secret_id])
+      end)
+
     container
     |> Map.take(Container.container_attributes())
     |> Map.merge(%{
@@ -161,6 +167,7 @@ defmodule Edgehog.Containers.Release.Changes.Copy do
       volumes: volumes_inputs,
       networks: networks_inputs,
       file_mounts: file_mounts_inputs,
+      secret_refs: secret_refs_inputs,
       device_mappings: device_mappings_inputs,
       device_requests: device_requests_inputs
     })

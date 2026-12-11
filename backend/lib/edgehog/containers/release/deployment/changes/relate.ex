@@ -39,7 +39,10 @@ defmodule Edgehog.Containers.Release.Deployment.Changes.Relate do
     configs = Ash.Changeset.get_argument(changeset, :configs)
 
     release =
-      Ash.get!(Release, release_id, load: [containers: [:networks, :file_mounts]], tenant: tenant)
+      Ash.get!(Release, release_id,
+        load: [containers: [:networks, :file_mounts, secret_refs: [:secret]]],
+        tenant: tenant
+      )
 
     device = Ash.get!(Device, device_id, tenant: tenant)
 
@@ -69,7 +72,10 @@ defmodule Edgehog.Containers.Release.Deployment.Changes.Relate do
   defp copy_release(release, tenant) do
     Release
     |> Ash.Changeset.for_create(:copy, %{release: release}, tenant: tenant)
-    |> Ash.create(load: [containers: [:networks, :file_mounts]], tenant: tenant)
+    |> Ash.create(
+      load: [containers: [:networks, :file_mounts, secret_refs: [:secret]]],
+      tenant: tenant
+    )
   end
 
   defp remap_configs(configs, orig_containers, copied_containers) do

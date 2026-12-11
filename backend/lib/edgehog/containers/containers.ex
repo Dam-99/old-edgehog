@@ -629,5 +629,16 @@ defmodule Edgehog.Containers do
 
     resource Edgehog.Containers.Secret
     resource Edgehog.Containers.SecretRef
+
+    resource Edgehog.Containers.ContainerDeploymentSecretDeployment
+
+    resource Edgehog.Containers.Secret.Deployment do
+      define :fetch_secret_deployment, action: :read, get_by_identity: :secret_instance
+      define :mark_secret_deployment_as_received, action: :mark_as_received
+      define :mark_secret_deployment_as_missing, action: :mark_as_missing
+      define :mark_secret_deployment_as_created, action: :mark_as_created
+      define :mark_secret_deployment_as_errored, action: :mark_as_errored
+      define :destroy_secret_deployment, action: :destroy
+    end
   end
 end

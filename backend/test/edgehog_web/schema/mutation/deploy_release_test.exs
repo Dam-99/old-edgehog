@@ -23,6 +23,7 @@ defmodule EdgehogWeb.Schema.Mutation.DeployReleaseTest do
   import Edgehog.DevicesFixtures
 
   alias Edgehog.Containers.Release.Deployment
+  alias Edgehog.Secrets.Client
 
   test "deployRelease creates the deployment on the device", %{tenant: tenant} do
     containers = 3
@@ -177,6 +178,68 @@ defmodule EdgehogWeb.Schema.Mutation.DeployReleaseTest do
     assert network_option.container_deployment_id == container_deployment.id
     assert network_option.device_id == device.id
     assert network_option.state == :created
+  end
+
+  test "deployRelease relates secret deployments to the container deployment", %{tenant: tenant} do
+    raw_dek = :crypto.strong_rand_bytes(32)
+
+    resp_body =
+      Jason.encode!(%{
+        "data" => %{
+          "plaintext" => Base.encode64(raw_dek),
+          "ciphertext" => "vault:v1:some-wrapped-base64"
+        }
+      })
+
+    stub(Client, :post, fn "/v1/transit/datakey/plaintext/tenant_kek", _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 200, body: resp_body}}
+    end)
+
+    secret = secret_fixture(tenant: tenant)
+
+    container =
+      container_fixture(
+        tenant: tenant,
+        secret_refs: [%{secret_id: secret.id, target: "/run/secrets/app"}]
+      )
+
+    device = device_fixture(tenant: tenant)
+    release = release_fixture(tenant: tenant, container_ids: [container.id])
+
+    expect(Deployment.Orchestrator, :conduct, fn _, _ -> :ok end)
+
+    result =
+      [
+        tenant: tenant,
+        release_id: AshGraphql.Resource.encode_relay_id(release),
+        device_id: AshGraphql.Resource.encode_relay_id(device)
+      ]
+      |> deploy_release_mutation()
+      |> extract_result!()
+
+    assert %{"id" => deployment_id} = result
+    {:ok, %{id: decoded_id}} = AshGraphql.Resource.decode_relay_id(deployment_id)
+
+    deployment =
+      Edgehog.Containers.Release.Deployment
+      |> Ash.get!(decoded_id, tenant: tenant)
+      |> Ash.load!([container_deployments: [secret_deployments: [:secret]]], tenant: tenant)
+
+    assert [
+             %{
+               secret_deployments: [
+                 %{
+                   secret_id: secret_id,
+                   device_id: device_id,
+                   secret: %{id: loaded_secret_id}
+                 }
+               ]
+             }
+           ] = deployment.container_deployments
+
+    assert secret_id == secret.id
+    assert loaded_secret_id == secret.id
+    assert device_id == device.id
   end
 
   test "deployRelease returns an error when a configured network is not attached to the container",
