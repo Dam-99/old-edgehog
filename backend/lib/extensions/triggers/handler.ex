@@ -46,7 +46,7 @@ defmodule Ash.Astarte.Triggers.Handler do
   * `:tenant` - The current tenant identifier.
   * `:realm_id` - The ID of the Astarte realm.
   * `:device_id` - The ID of the device that triggered the event.
-  * `:timestamp` - The ISO8601 or Unix timestamp of the event.
+  * `:timestamp` - The ISO8601 timestamp of the event (a DateTime struct when cast, or an ISO8601 string for raw fallback payloads).
   """
 
   alias Ash.Astarte.Triggers.Payload
@@ -143,8 +143,8 @@ defmodule Ash.Astarte.Triggers.Handler do
   end
 
   defp valid_data?(%{"device_id" => device_id, "timestamp" => timestamp, "event" => event})
-       when is_binary(device_id) and is_map(event) do
-    match?({:error, _}, DateTime.from_unix(timestamp))
+       when is_binary(device_id) and is_binary(timestamp) and is_map(event) do
+    match?({:ok, _datetime, _offset}, DateTime.from_iso8601(timestamp))
   end
 
   defp valid_data?(_data), do: false

@@ -364,6 +364,46 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeviceEventsTest do
              } = device
     end
 
+    test "creates an unexisting device when receiving an unknown event type", ctx do
+      %{
+        conn: conn,
+        path: path,
+        realm: realm,
+        tenant: tenant
+      } = ctx
+
+      device_id = random_device_id()
+      connection_timestamp = DateTime.add(utc_now_second(), -10, :minute)
+      disconnection_timestamp = DateTime.add(connection_timestamp, -40, :minute)
+
+      event = %{
+        device_id: device_id,
+        event: %{type: "unknown_event_type"},
+        timestamp: DateTime.to_iso8601(utc_now_second())
+      }
+
+      expect(DeviceStatus, :get, fn _client, ^device_id ->
+        device_status =
+          device_status_fixture(
+            online: true,
+            last_connection: connection_timestamp,
+            last_disconnection: disconnection_timestamp
+          )
+
+        {:ok, device_status}
+      end)
+
+      assert conn |> post(path, event) |> response(200)
+
+      assert {:ok, device} = fetch_device(realm, device_id, tenant)
+
+      assert %Device{
+               online: true,
+               last_connection: ^connection_timestamp,
+               last_disconnection: ^disconnection_timestamp
+             } = device
+    end
+
     test "updates an existing device when receiving serial number", ctx do
       %{
         conn: conn,
@@ -482,6 +522,22 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeviceEventsTest do
       }
 
       assert conn |> post(path, unprocessable_event) |> response(400)
+    end
+
+    test "trigger with invalid ISO8601 timestamp and unknown event type returns error", ctx do
+      %{
+        conn: conn,
+        path: path,
+        device: %{device_id: device_id}
+      } = ctx
+
+      invalid_event = %{
+        device_id: device_id,
+        event: %{type: "unknown"},
+        timestamp: "not-a-timestamp"
+      }
+
+      assert conn |> post(path, invalid_event) |> response(400)
     end
 
     test "with different tenant does not find realm and returns error", ctx do

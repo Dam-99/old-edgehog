@@ -22,11 +22,29 @@ defmodule Ash.Astarte.Triggers.Event do
   This is a type generated from the actual triggers registered in the application at compile time.
   """
 
-  @triggers :edgehog
-            |> Application.compile_env(:triggers)
+  @triggers_domain Application.compile_env!(:edgehog, :triggers)
+  Code.ensure_compiled!(@triggers_domain)
+
+  domain_source = @triggers_domain.__info__(:compile)[:source]
+
+  @external_resource domain_source
+                     |> List.to_string()
+                     |> Path.relative_to_cwd()
+
+  @triggers @triggers_domain
             |> Ash.Astarte.Triggers.Domain.Info.triggers()
             |> Enum.map(fn trigger_entry ->
               module = Map.get(trigger_entry, :module)
+              Code.ensure_compiled!(module)
+
+              trigger_source = module.__info__(:compile)[:source]
+
+              external_resource =
+                trigger_source
+                |> List.to_string()
+                |> Path.relative_to_cwd()
+
+              Module.put_attribute(__MODULE__, :external_resource, external_resource)
 
               type =
                 module
