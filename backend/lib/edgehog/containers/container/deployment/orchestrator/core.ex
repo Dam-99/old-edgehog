@@ -20,19 +20,18 @@
 
 defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
   @moduledoc """
-  Container orchestrator pure functions.
+  Container orchestrator state transitions, subscription lifecycle, and
+  resource provisioning helpers.
   """
 
+  alias Edgehog.Containers.Container
   alias Edgehog.Containers.Container.Deployment.Provisioner, as: ContainerProvisioner
   alias Edgehog.Containers.DeviceMapping
   alias Edgehog.Containers.DeviceRequest
-  alias Edgehog.Containers.EnvFile
   alias Edgehog.Containers.EnvFile.Provisioner, as: EnvFileProvisioner
-  alias Edgehog.Containers.FileBind
   alias Edgehog.Containers.FileBind.Provisioner, as: FileBindProvisioner
   alias Edgehog.Containers.Image
   alias Edgehog.Containers.Network
-  alias Edgehog.Containers.NetworkOption
   alias Edgehog.Containers.NetworkOption.Provisioner, as: NetworkOptionProvisioner
   alias Edgehog.Containers.Secret.Deployment.Provisioner, as: SecretDeploymentProvisioner
 
@@ -43,10 +42,81 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
 
   require Logger
 
-  @doc """
-  Loads the necessary resources and puts them in the state.
+  @collection_mappings [
+    {:volume_deployments, :volumes_to_provision, :volume_provisioning},
+    {:network_deployments, :networks_to_provision, :network_provisioning},
+    {:secret_deployments, :secrets_to_provision, :secret_provisioning},
+    {:secret_ref_deployments, :secret_refs_to_provision, :secret_ref_provisioning},
+    {:device_mapping_deployments, :device_mappings_to_provision, :device_mapping_provisioning},
+    {:device_request_deployments, :device_requests_to_provision, :device_request_provisioning},
+    {:file_binds, :file_binds_to_provision, :file_bind_provisioning},
+    {:env_files, :env_files_to_provision, :env_file_provisioning},
+    {:network_options, :network_options_to_provision, :network_option_provisioning}
+  ]
 
-  Returns the state with all the resources loaded in their respective keys.
+  @pending_keys Enum.map(@collection_mappings, &elem(&1, 1))
+
+  @to_load [
+    :image_deployment,
+    :network_deployments,
+    :secret_deployments,
+    :secret_ref_deployments,
+    :volume_deployments,
+    :device_mapping_deployments,
+    :device_request_deployments,
+    :file_binds,
+    :env_files,
+    :network_options
+  ]
+
+  @doc """
+  Returns the readiness PubSub topic for a `%Edgehog.Containers.Container.Deployment{}`
+  struct or non-empty string ID.
+  """
+  def topic(%Container.Deployment{id: id}),
+    do: "container_deployments:ready:#{id}"
+
+  def topic(id) when is_binary(id) and id != "",
+    do: "container_deployments:ready:#{id}"
+
+  @doc """
+  Builds the initial state for the orchestrator `GenServer`.
+  """
+  def new_state(opts) do
+    mode = Keyword.get(opts, :mode, :auto)
+
+    %{
+      container_deployment: Keyword.fetch!(opts, :container_deployment),
+      deployment: Keyword.fetch!(opts, :deployment),
+      tenant: Keyword.fetch!(opts, :tenant),
+      mode: mode,
+      child_mode: Keyword.get(opts, :child_mode, mode),
+      started_at: Keyword.fetch!(opts, :started_at),
+      phase: :idle,
+      provisioning_failed: false,
+      independent_provisioning_started: false,
+      secret_refs_provisioning_started: false,
+      network_options_provisioning_started: false,
+      subscribed_topics: MapSet.new()
+    }
+  end
+
+  @doc """
+  Attaches `container_deployment_id` and `deployment_id` to the current process's
+  `Logger` metadata.
+  """
+  def put_logger_metadata(container_deployment, deployment) do
+    Logger.metadata(
+      container_deployment_id: Map.get(container_deployment, :id),
+      deployment_id: Map.get(deployment, :id)
+    )
+  end
+
+  @doc """
+  Loads the necessary resources and initializes tracking keys in the state.
+
+  `state.container_deployment` is kept unloaded so terminal PubSub broadcasts and
+  Telemetry payloads do not leak loaded secret or env-file associations.
   """
   def load_resources(state) do
     %{
@@ -54,657 +124,320 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
       tenant: tenant
     } = state
 
-    to_load = [
-      :image_deployment,
-      :network_deployments,
-      :secret_deployments,
-      :secret_ref_deployments,
-      :volume_deployments,
-      :device_mapping_deployments,
-      :device_request_deployments,
-      :file_binds,
-      :env_files,
-      :network_options
-    ]
+    state = Map.put(state, :phase, :loading)
 
-    with {:ok, container_deployment} <- Ash.load(container_deployment, to_load, tenant: tenant) do
+    with {:ok, loaded} <- Ash.load(container_deployment, @to_load, tenant: tenant),
+         {:ok, collections} <- fetch_collections(loaded) do
       # Bang: if there is no image deployment it's a massive error, we should
       # crash
-      image_deployment = Map.fetch!(container_deployment, :image_deployment)
+      %Image.Deployment{} = image_deployment = Map.fetch!(loaded, :image_deployment)
 
-      network_deployments = Map.get(container_deployment, :network_deployments, [])
-      secret_deployments = Map.get(container_deployment, :secret_deployments, [])
-      secret_ref_deployments = Map.get(container_deployment, :secret_ref_deployments, [])
-      volume_deployments = Map.get(container_deployment, :volume_deployments, [])
-      device_mapping_deployments = Map.get(container_deployment, :device_mapping_deployments, [])
-      device_request_deployments = Map.get(container_deployment, :device_request_deployments, [])
-      file_binds = Map.get(container_deployment, :file_binds, [])
-      env_files = Map.get(container_deployment, :env_files, [])
-      network_options = Map.get(container_deployment, :network_options, [])
+      empty_pending = Map.new(@pending_keys, &{&1, MapSet.new()})
 
-      {:ok,
-       state
-       |> Map.put(:container_deployment, container_deployment)
-       |> Map.put(:image_deployment, image_deployment)
-       |> Map.put(:network_deployments, network_deployments)
-       |> Map.put(:secret_deployments, secret_deployments)
-       |> Map.put(:secret_ref_deployments, secret_ref_deployments)
-       |> Map.put(:volume_deployments, volume_deployments)
-       |> Map.put(:device_mapping_deployments, device_mapping_deployments)
-       |> Map.put(:device_request_deployments, device_request_deployments)
-       |> Map.put(:file_binds, file_binds)
-       |> Map.put(:env_files, env_files)
-       |> Map.put(:network_options, network_options)}
+      initial_statuses =
+        Map.new(@collection_mappings, fn {_source, _pending, status_key} ->
+          {status_key, :pending}
+        end)
+
+      new_state =
+        state
+        |> Map.merge(collections)
+        |> Map.merge(empty_pending)
+        |> Map.merge(initial_statuses)
+        |> Map.put(:image_deployment, image_deployment)
+        |> Map.put(:image_provisioning, :pending)
+        |> Map.put(:container_provisioning, :pending)
+        |> Map.put(:provisioning_failed, false)
+        |> Map.put(:independent_provisioning_started, false)
+        |> Map.put(:secret_refs_provisioning_started, false)
+        |> Map.put(:network_options_provisioning_started, false)
+
+      {:ok, new_state}
     end
   end
 
+  @doc """
+  Returns `true` if any provisioner failed to start.
+  """
+  def failed?(state), do: Map.get(state, :provisioning_failed, false) == true
+
+  # Dependent readiness & triggers
+
+  @doc """
+  Spawns dependent provisioners (`secret_ref_deployments` and `network_options`)
+  once their prerequisite resources have finished provisioning.
+  """
+  def maybe_provision_dependent_deployments(state) do
+    state =
+      if ready_to_provision_secret_refs?(state) do
+        provision_secret_ref_deployments(state)
+      else
+        state
+      end
+
+    if ready_to_provision_network_options?(state) do
+      provision_network_option_deployments(state)
+    else
+      state
+    end
+  end
+
+  @doc """
+  Returns `true` when secret references can be provisioned (after independent
+  provisioning has started, the container is ready, and all secrets are ready).
+  """
+  def ready_to_provision_secret_refs?(%{provisioning_failed: true}), do: false
+  def ready_to_provision_secret_refs?(%{secret_refs_provisioning_started: true}), do: false
+  def ready_to_provision_secret_refs?(%{independent_provisioning_started: false}), do: false
+
+  def ready_to_provision_secret_refs?(state) do
+    container_ready? = Map.get(state, :container_provisioning) == :completed
+
+    secrets_ready? =
+      state
+      |> Map.get(:secrets_to_provision, [])
+      |> Enum.empty?()
+
+    container_ready? and secrets_ready?
+  end
+
+  @doc """
+  Returns `true` when network options can be provisioned (after independent
+  provisioning has started, the container is ready, and all networks are ready).
+  """
+  def ready_to_provision_network_options?(%{provisioning_failed: true}), do: false
+
+  def ready_to_provision_network_options?(%{network_options_provisioning_started: true}),
+    do: false
+
+  def ready_to_provision_network_options?(%{independent_provisioning_started: false}), do: false
+
+  def ready_to_provision_network_options?(state) do
+    container_ready? = Map.get(state, :container_provisioning) == :completed
+
+    networks_ready? =
+      state
+      |> Map.get(:networks_to_provision, [])
+      |> Enum.empty?()
+
+    container_ready? and networks_ready?
+  end
+
+  @doc """
+  Returns `true` when all independent and dependent resources have finished
+  provisioning without failure.
+  """
+  def ready?(%{provisioning_failed: true}), do: false
+  def ready?(%{secret_refs_provisioning_started: false}), do: false
+  def ready?(%{network_options_provisioning_started: false}), do: false
+
   def ready?(state) do
     provisioning_completed? =
-      Enum.all?([:image_provisioning, :container_provisioning], fn key ->
-        Map.fetch!(state, key) == :completed
-      end)
+      Map.get(state, :image_provisioning) == :completed and
+        Map.get(state, :container_provisioning) == :completed
 
     no_pending_resources? =
-      Enum.all?(
-        [
-          :volumes_to_provision,
-          :networks_to_provision,
-          :secrets_to_provision,
-          :secret_refs_to_provision,
-          :device_mappings_to_provision,
-          :device_requests_to_provision,
-          :file_binds_to_provision,
-          :env_files_to_provision,
-          :network_options_to_provision
-        ],
-        fn key -> state |> Map.fetch!(key) |> Enum.empty?() end
-      )
+      Enum.all?(@pending_keys, fn key ->
+        state
+        |> Map.get(key, [])
+        |> Enum.empty?()
+      end)
 
     provisioning_completed? and no_pending_resources?
   end
 
-  @doc """
-  Sets image provisioning to :completed
+  # Readiness transitions
 
-  Example:
-  (%{image_provisioning: :started}) -> %{image_provisioning: :completed}
+  @doc """
+  Marks image provisioning as `:completed`.
   """
   def image_ready(state) do
-    %{
-      state
-      | image_provisioning: :completed
-    }
+    Map.put(state, :image_provisioning, :completed)
   end
 
   @doc """
-  Sets container provisioning to :completed
-
-  Example:
-  (%{container_provisioning: :started}) -> %{container_provisioning: :completed}
+  Marks container provisioning as `:completed`.
   """
   def container_ready(state) do
-    %{
-      state
-      | container_provisioning: :completed
-    }
+    Map.put(state, :container_provisioning, :completed)
   end
 
   @doc """
-  Removes a volume from the list of volumes that need to be provisioned.
-
-  The list of volumes to be provisioned is expected to be a list of volume
-  deployments in the key `:volumes_to_provision` into the state.
-
-  Example:
-  if id matches depl2
-
-  (id, %{volumes_to_provision: [depl1, depl2, depl3, ...]}) -> %{volumes_to_provision: [depl1, depl3, ...]}
+  Marks the given volume deployment ID as provisioned.
   """
   def volume_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    remove_matching_volume = &Enum.reject(&1, id_matches)
-
-    Map.update!(state, :volumes_to_provision, remove_matching_volume)
+    remove_pending(state, :volumes_to_provision, :volume_provisioning, id)
   end
 
   @doc """
-  Removes a network from the list of networks that need to be provisioned.
-
-  The list of networks to be provisioned is expected to be a list of network
-  deployments in the key `:networks_to_provision` into the state.
-
-  Example:
-  if id matches depl2
-
-  (id, %{networks_to_provision: [depl1, depl2, depl3, ...]}) -> %{networks_to_provision: [depl1, depl3, ...]}
+  Marks the given network deployment ID as provisioned.
   """
   def network_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    remove_matching_network = &Enum.reject(&1, id_matches)
-
-    Map.update!(state, :networks_to_provision, remove_matching_network)
-  end
-
-  def secret_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    remove_matching_secret = &Enum.reject(&1, id_matches)
-
-    state
-    |> Map.update!(:secrets_to_provision, remove_matching_secret)
-    |> maybe_provision_container()
-  end
-
-  def secret_ref_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    remove_matching_secret_ref = &Enum.reject(&1, id_matches)
-
-    state
-    |> Map.update!(:secret_refs_to_provision, remove_matching_secret_ref)
-    |> maybe_provision_container()
-  end
-
-  def provision_secret_refs(%{secret_ref_provisioning_started: true} = state), do: state
-
-  def provision_secret_refs(state) do
-    new_state =
-      state
-      |> Map.put(:secret_ref_provisioning_started, true)
-      |> Map.put(:secret_refs_to_provision, [])
-
-    new_state =
-      new_state
-      |> Map.get(:secret_ref_deployments, [])
-      |> Enum.reduce(new_state, &provision_secret_ref/2)
-
-    maybe_provision_container(new_state)
+    remove_pending(state, :networks_to_provision, :network_provisioning, id)
   end
 
   @doc """
-  Removes a device mapping from the list of device mappings that need to be provisioned.
+  Marks the given secret deployment ID as provisioned.
+  """
+  def secret_ready(id, state) do
+    remove_pending(state, :secrets_to_provision, :secret_provisioning, id)
+  end
 
-  The list of device mappings to be provisioned is expected to be a list of device mapping
-  deployments in the key `:device_mappings_to_provision` into the state.
+  @doc """
+  Marks the given secret reference deployment ID as provisioned.
+  """
+  def secret_ref_ready(id, state) do
+    remove_pending(state, :secret_refs_to_provision, :secret_ref_provisioning, id)
+  end
 
-  Example:
-  if id matches depl2
-
-  (id, %{device_mappings_to_provision: [depl1, depl2, depl3, ...]}) -> %{device_mappings_to_provision: [depl1, depl3, ...]}
+  @doc """
+  Marks the given device mapping deployment ID as provisioned.
   """
   def device_mapping_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    remove_matching_device_mapping = &Enum.reject(&1, id_matches)
-
-    Map.update!(state, :device_mappings_to_provision, remove_matching_device_mapping)
+    remove_pending(state, :device_mappings_to_provision, :device_mapping_provisioning, id)
   end
 
   @doc """
-  Removes a device request from the list of device requests that need to be provisioned.
-
-  The list of device requests to be provisioned is expected to be a list of device request
-  deployments in the key `:device_requests_to_provision` into the state.
-
-  Example:
-  if id matches depl2
-
-  (id, %{device_requests_to_provision: [depl1, depl2, depl3, ...]}) -> %{device_requests_to_provision: [depl1, depl3, ...]}
+  Marks the given device request deployment ID as provisioned.
   """
   def device_request_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    remove_matching_device_request = &Enum.reject(&1, id_matches)
-
-    Map.update!(state, :device_requests_to_provision, remove_matching_device_request)
+    remove_pending(state, :device_requests_to_provision, :device_request_provisioning, id)
   end
 
   @doc """
-  Removes a file bind from the list of file binds that need to be provisioned.
-
-  The list of file binds to be provisioned is expected to be a list of file
-  binds in the key `:file_binds_to_provision` into the state.
-
-  Example:
-  if id matches bind2
-
-  (id, %{file_binds_to_provision: [bind1, bind2, bind3, ...]}) -> %{file_binds_to_provision: [bind1, bind3, ...]}
+  Marks the given file bind ID as provisioned.
   """
   def file_bind_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    remove_matching_file_bind = &Enum.reject(&1, id_matches)
-
-    Map.update!(state, :file_binds_to_provision, remove_matching_file_bind)
+    remove_pending(state, :file_binds_to_provision, :file_bind_provisioning, id)
   end
 
   @doc """
-  Removes an env file from the list of env files that need to be provisioned.
-
-  The list of env files to be provisioned is expected to be a list of env
-  files in the key `:env_files_to_provision` into the state.
-
-  Example:
-  if id matches env2
-
-  (id, %{env_files_to_provision: [env1, env2, env3, ...]}) -> %{env_files_to_provision: [env1, env3, ...]}
+  Marks the given env file ID as provisioned.
   """
   def env_file_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    remove_matching_env_file = &Enum.reject(&1, id_matches)
-
-    Map.update!(state, :env_files_to_provision, remove_matching_env_file)
+    remove_pending(state, :env_files_to_provision, :env_file_provisioning, id)
   end
 
   @doc """
-  Removes a network option from the list of network options that need to be
-  provisioned.
-
-  The list of network options to be provisioned is expected to be a list of network
-  options in the key `:network_options_to_provision` into the state.
-
-  Example:
-  if id matches option2
-
-  (id, %{network_options_to_provision: [option1, option2, option3, ...]}) -> %{network_options_to_provision: [option1, option3, ...]}
+  Marks the given network option ID as provisioned.
   """
   def network_option_ready(id, state) do
-    id_matches = &(&1.id == id)
-
-    Map.update!(state, :network_options_to_provision, &Enum.reject(&1, id_matches))
+    remove_pending(state, :network_options_to_provision, :network_option_provisioning, id)
   end
 
-  def provision(state) do
+  defp remove_pending(state, pending_key, status_key, id) do
+    updated_pending = delete_pending_id(Map.get(state, pending_key, MapSet.new()), id)
+    state = Map.put(state, pending_key, updated_pending)
+
+    if Enum.empty?(updated_pending) and Map.has_key?(state, status_key) do
+      Map.put(state, status_key, :completed)
+    else
+      state
+    end
+  end
+
+  defp delete_pending_id(%MapSet{} = set, id), do: MapSet.delete(set, id)
+
+  defp delete_pending_id(list, id) when is_list(list) do
+    Enum.reject(list, fn
+      %{id: item_id} -> item_id == id
+      item_id -> item_id == id
+    end)
+  end
+
+  # Provisioning orchestration
+
+  @doc """
+  Starts provisioners for all independent container resources, halting early if
+  any provisioner fails to start.
+  """
+  def provision_independent_deployments(%{independent_provisioning_started: true} = state),
+    do: state
+
+  def provision_independent_deployments(state) do
+    state =
+      state
+      |> Map.put(:phase, :provisioning_independent)
+      |> Map.put(:independent_provisioning_started, true)
+
+    steps = [
+      &provision_image/1,
+      &provision_volumes/1,
+      &provision_networks/1,
+      &provision_secrets/1,
+      &provision_device_mappings/1,
+      &provision_device_requests/1,
+      &provision_file_binds/1,
+      &provision_env_files/1,
+      &provision_container/1
+    ]
+
+    run_provisioning_steps(state, steps)
+  end
+
+  @doc """
+  Starts provisioners for all secret reference deployments.
+  """
+  def provision_secret_ref_deployments(%{secret_refs_provisioning_started: true} = state),
+    do: state
+
+  def provision_secret_ref_deployments(state) do
     state
-    |> provision_image()
-    |> provision_volumes()
-    |> provision_networks()
-    |> provision_secrets()
-    |> provision_device_mappings()
-    |> provision_device_requests()
-    |> provision_file_binds()
-    |> provision_env_files()
-    |> provision_network_options()
-    |> provision_container()
+    |> Map.put(:secret_refs_provisioning_started, true)
     |> provision_secret_refs()
   end
 
-  defp provision_secrets(state) do
-    new_state = Map.put(state, :secrets_to_provision, [])
+  @doc """
+  Starts provisioners for all network option deployments.
+  """
+  def provision_network_option_deployments(%{network_options_provisioning_started: true} = state),
+    do: state
 
-    new_state
-    |> Map.get(:secret_deployments, [])
-    |> Enum.reduce(new_state, &provision_secret/2)
+  def provision_network_option_deployments(state) do
+    state
+    |> Map.put(:phase, :provisioning_dependent)
+    |> Map.put(:network_options_provisioning_started, true)
+    |> provision_network_options()
   end
 
-  defp provision_secret_ref(secret_ref_deployment, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
+  defp run_provisioning_steps(state, steps) do
+    Enum.reduce_while(steps, state, fn step, acc ->
+      next_state = step.(acc)
 
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      SecretRefDeploymentProvisioner.Core.topic(secret_ref_deployment)
-    )
-
-    case SecretRefDeploymentProvisioner.provision(
-           secret_ref_deployment,
-           tenant,
-           deployment: deployment
-         ) do
-      {:ok, _pid} ->
-        Map.update(state, :secret_refs_to_provision, [], &[secret_ref_deployment | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("secret reference", secret_ref_deployment.id, reason)
-        Map.put(state, :provisioning_failed, true)
-    end
+      if failed?(next_state) do
+        {:halt, next_state}
+      else
+        {:cont, next_state}
+      end
+    end)
   end
 
-  defp provision_secret(secret_deployment, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
+  @doc """
+  Unsubscribes from all active PubSub topics tracked by the orchestrator.
+  """
+  def cleanup(state) do
+    state
+    |> Map.get(:subscribed_topics, MapSet.new())
+    |> Enum.each(&Phoenix.PubSub.unsubscribe(Edgehog.PubSub, &1))
 
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      SecretDeploymentProvisioner.Core.topic(secret_deployment)
-    )
-
-    case SecretDeploymentProvisioner.provision(
-           secret_deployment,
-           tenant,
-           deployment: deployment
-         ) do
-      {:ok, _pid} ->
-        Map.update(state, :secrets_to_provision, [], &[secret_deployment | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("secret", secret_deployment.id, reason)
-
-        state
-        |> Map.put(:secret_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
+    Map.put(state, :subscribed_topics, MapSet.new())
   end
+
+  # Individual & Collection Provisioners
+
+  defp provision_image(%{image_provisioning: status} = state)
+       when status in [:started, :completed],
+       do: state
 
   defp provision_image(state) do
-    %{
-      image_deployment: image_deployment,
-      deployment: deployment,
-      tenant: tenant
-    } = state
-
-    %{id: id} = image_deployment
-
-    # Subscribe to the image_deployment readiness
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      Image.Deployment.Provisioner.Core.topic(image_deployment)
+    provision_single(
+      state,
+      state.image_deployment,
+      "image",
+      &Image.Deployment.Provisioner.Core.topic/1,
+      &Image.Deployment.Provisioner.provision/3,
+      :image_provisioning
     )
-
-    case Image.Deployment.Provisioner.provision(
-           image_deployment,
-           tenant,
-           deployment: deployment,
-           mode: state.mode
-         ) do
-      {:ok, _pid} ->
-        Map.put(state, :image_provisioning, :started)
-
-      {:error, reason} ->
-        log_provisioner_start_failed("image", id, reason)
-
-        state
-        |> Map.put(:image_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
-  end
-
-  defp provision_volumes(state) do
-    new_state = Map.put(state, :volumes_to_provision, [])
-
-    new_state
-    |> Map.get(:volume_deployments, [])
-    |> Enum.reduce(new_state, &provision_volume/2)
-  end
-
-  defp provision_volume(volume_deployment, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
-
-    %{id: id} = volume_deployment
-
-    # Subscribe to the volume_deployment readiness
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      Volume.Deployment.Provisioner.Core.topic(volume_deployment)
-    )
-
-    # Start the provisioner
-    case Volume.Deployment.Provisioner.provision(volume_deployment, tenant,
-           deployment: deployment,
-           mode: state.mode
-         ) do
-      {:ok, _pid} ->
-        Map.update(state, :volumes_to_provision, [], &[volume_deployment | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("volume", id, reason)
-
-        state
-        |> Map.put(:volume_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
-  end
-
-  defp provision_networks(state) do
-    new_state = Map.put(state, :networks_to_provision, [])
-
-    new_state
-    |> Map.get(:network_deployments, [])
-    |> Enum.reduce(new_state, &provision_network/2)
-  end
-
-  defp provision_network(network_deployment, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
-
-    %{id: id} = network_deployment
-
-    # Subscribe to the network_deployment readiness
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      Network.Deployment.Provisioner.Core.topic(network_deployment)
-    )
-
-    # Start the provisioner
-    case Network.Deployment.Provisioner.provision(network_deployment, tenant,
-           deployment: deployment,
-           mode: state.mode
-         ) do
-      {:ok, _pid} ->
-        Map.update(state, :networks_to_provision, [], &[network_deployment | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("network", id, reason)
-
-        state
-        |> Map.put(:network_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
-  end
-
-  defp provision_device_mappings(state) do
-    new_state = Map.put(state, :device_mappings_to_provision, [])
-
-    new_state
-    |> Map.get(:device_mapping_deployments, [])
-    |> Enum.reduce(new_state, &provision_device_mapping/2)
-  end
-
-  defp provision_device_mapping(device_mapping_deployment, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
-
-    %{id: id} = device_mapping_deployment
-
-    # Subscribe to the device_mapping_deployment readiness
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      DeviceMapping.Deployment.Provisioner.Core.topic(device_mapping_deployment)
-    )
-
-    # Start the provisioner
-    provisioner =
-      DeviceMapping.Deployment.Provisioner.provision(
-        device_mapping_deployment,
-        tenant,
-        deployment: deployment,
-        mode: state.mode
-      )
-
-    case provisioner do
-      {:ok, _pid} ->
-        Map.update(state, :device_mappings_to_provision, [], &[device_mapping_deployment | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("device_mapping", id, reason)
-
-        state
-        |> Map.put(:device_mapping_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
-  end
-
-  defp provision_device_requests(state) do
-    new_state = Map.put(state, :device_requests_to_provision, [])
-
-    new_state
-    |> Map.get(:device_request_deployments, [])
-    |> Enum.reduce(new_state, &provision_device_request/2)
-  end
-
-  defp provision_device_request(device_request_deployment, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
-
-    %{id: id} = device_request_deployment
-
-    # Subscribe to the device_request_deployment readiness
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      DeviceRequest.Deployment.Provisioner.Core.topic(device_request_deployment)
-    )
-
-    # Start the provisioner
-    provisioner =
-      DeviceRequest.Deployment.Provisioner.provision(
-        device_request_deployment,
-        tenant,
-        deployment: deployment,
-        mode: state.mode
-      )
-
-    case provisioner do
-      {:ok, _pid} ->
-        Map.update(state, :device_requests_to_provision, [], &[device_request_deployment | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("device_request", id, reason)
-
-        state
-        |> Map.put(:device_request_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
-  end
-
-  defp provision_file_binds(state) do
-    new_state = Map.put(state, :file_binds_to_provision, [])
-
-    new_state
-    |> Map.get(:file_binds, [])
-    |> Enum.reduce(new_state, &provision_file_bind/2)
-  end
-
-  defp provision_file_bind(%FileBind{} = file_bind, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
-
-    %{id: id} = file_bind
-
-    # Subscribe to the file bind readiness
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      FileBindProvisioner.Core.topic(file_bind)
-    )
-
-    # Start the provisioner
-    case FileBindProvisioner.provision(file_bind, tenant,
-           deployment: deployment,
-           mode: state.mode
-         ) do
-      {:ok, _pid} ->
-        Map.update(state, :file_binds_to_provision, [], &[file_bind | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("file_bind", id, reason)
-
-        state
-        |> Map.put(:file_bind_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
-  end
-
-  defp provision_env_files(state) do
-    new_state = Map.put(state, :env_files_to_provision, [])
-
-    new_state
-    |> Map.get(:env_files, [])
-    |> Enum.reduce(new_state, &provision_env_file/2)
-  end
-
-  defp provision_env_file(%EnvFile{} = env_file, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
-
-    %{id: id} = env_file
-
-    # Subscribe to the env file readiness
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      EnvFileProvisioner.Core.topic(env_file)
-    )
-
-    # Start the provisioner
-    case EnvFileProvisioner.provision(env_file, tenant,
-           deployment: deployment,
-           mode: state.mode
-         ) do
-      {:ok, _pid} ->
-        Map.update(state, :env_files_to_provision, [], &[env_file | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("env_file", id, reason)
-
-        state
-        |> Map.put(:env_file_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
-  end
-
-  defp provision_network_options(state) do
-    new_state = Map.put(state, :network_options_to_provision, [])
-
-    new_state
-    |> Map.get(:network_options, [])
-    |> Enum.reduce(new_state, &provision_network_option/2)
-  end
-
-  defp provision_network_option(%NetworkOption{} = network_option, state) do
-    %{
-      deployment: deployment,
-      tenant: tenant
-    } = state
-
-    %{id: id} = network_option
-
-    Phoenix.PubSub.subscribe(
-      Edgehog.PubSub,
-      NetworkOptionProvisioner.Core.topic(network_option)
-    )
-
-    case NetworkOptionProvisioner.provision(network_option, tenant,
-           deployment: deployment,
-           mode: state.mode
-         ) do
-      {:ok, _pid} ->
-        Map.update(state, :network_options_to_provision, [], &[network_option | &1])
-
-      {:error, reason} ->
-        log_provisioner_start_failed("network_option", id, reason)
-
-        state
-        |> Map.put(:network_option_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
-    end
   end
 
   defp provision_container(%{container_provisioning: status} = state)
@@ -712,46 +445,253 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
        do: state
 
   defp provision_container(state) do
+    provision_single(
+      state,
+      state.container_deployment,
+      "container",
+      &ContainerProvisioner.Core.topic/1,
+      &ContainerProvisioner.provision/3,
+      :container_provisioning
+    )
+  end
+
+  defp provision_volumes(state) do
+    provision_collection(
+      state,
+      :volume_deployments,
+      :volumes_to_provision,
+      "volume",
+      &Volume.Deployment.Provisioner.Core.topic/1,
+      &Volume.Deployment.Provisioner.provision/3,
+      :volume_provisioning
+    )
+  end
+
+  defp provision_networks(state) do
+    provision_collection(
+      state,
+      :network_deployments,
+      :networks_to_provision,
+      "network",
+      &Network.Deployment.Provisioner.Core.topic/1,
+      &Network.Deployment.Provisioner.provision/3,
+      :network_provisioning
+    )
+  end
+
+  defp provision_secrets(state) do
+    provision_collection(
+      state,
+      :secret_deployments,
+      :secrets_to_provision,
+      "secret",
+      &SecretDeploymentProvisioner.Core.topic/1,
+      &SecretDeploymentProvisioner.provision/3,
+      :secret_provisioning
+    )
+  end
+
+  defp provision_secret_refs(state) do
+    provision_collection(
+      state,
+      :secret_ref_deployments,
+      :secret_refs_to_provision,
+      "secret reference",
+      &SecretRefDeploymentProvisioner.Core.topic/1,
+      &SecretRefDeploymentProvisioner.provision/3,
+      :secret_ref_provisioning
+    )
+  end
+
+  defp provision_device_mappings(state) do
+    provision_collection(
+      state,
+      :device_mapping_deployments,
+      :device_mappings_to_provision,
+      "device_mapping",
+      &DeviceMapping.Deployment.Provisioner.Core.topic/1,
+      &DeviceMapping.Deployment.Provisioner.provision/3,
+      :device_mapping_provisioning
+    )
+  end
+
+  defp provision_device_requests(state) do
+    provision_collection(
+      state,
+      :device_request_deployments,
+      :device_requests_to_provision,
+      "device_request",
+      &DeviceRequest.Deployment.Provisioner.Core.topic/1,
+      &DeviceRequest.Deployment.Provisioner.provision/3,
+      :device_request_provisioning
+    )
+  end
+
+  defp provision_file_binds(state) do
+    provision_collection(
+      state,
+      :file_binds,
+      :file_binds_to_provision,
+      "file_bind",
+      &FileBindProvisioner.Core.topic/1,
+      &FileBindProvisioner.provision/3,
+      :file_bind_provisioning
+    )
+  end
+
+  defp provision_env_files(state) do
+    provision_collection(
+      state,
+      :env_files,
+      :env_files_to_provision,
+      "env_file",
+      &EnvFileProvisioner.Core.topic/1,
+      &EnvFileProvisioner.provision/3,
+      :env_file_provisioning
+    )
+  end
+
+  defp provision_network_options(state) do
+    provision_collection(
+      state,
+      :network_options,
+      :network_options_to_provision,
+      "network_option",
+      &NetworkOptionProvisioner.Core.topic/1,
+      &NetworkOptionProvisioner.provision/3,
+      :network_option_provisioning
+    )
+  end
+
+  # Generic Provisioning Engines
+
+  defp provision_single(state, resource, label, topic_fn, provision_fn, status_key) do
+    case start_provisioner(state, resource, label, topic_fn, provision_fn) do
+      {:ok, new_state} ->
+        Map.put(new_state, status_key, :started)
+
+      {:error, failed_state} ->
+        Map.put(failed_state, status_key, :failed)
+    end
+  end
+
+  defp provision_collection(
+         state,
+         source_key,
+         pending_key,
+         label,
+         topic_fn,
+         provision_fn,
+         status_key
+       ) do
+    items = Map.get(state, source_key, [])
+    base_state = Map.put(state, pending_key, MapSet.new())
+
+    result_state =
+      Enum.reduce_while(items, base_state, fn item, acc ->
+        case start_provisioner(acc, item, label, topic_fn, provision_fn) do
+          {:ok, next_acc} ->
+            {:cont, Map.update!(next_acc, pending_key, &MapSet.put(&1, item.id))}
+
+          {:error, failed_state} ->
+            {:halt, Map.put(failed_state, status_key, :failed)}
+        end
+      end)
+
+    if failed?(result_state) do
+      result_state
+    else
+      status = if items == [], do: :completed, else: :started
+      Map.put(result_state, status_key, status)
+    end
+  end
+
+  defp start_provisioner(state, resource, label, topic_fn, provision_fn) do
+    topic = topic_fn.(resource)
+
+    already_subscribed? =
+      state
+      |> Map.get(:subscribed_topics, MapSet.new())
+      |> MapSet.member?(topic)
+
+    case subscribe_once(state, topic) do
+      {:ok, subscribed_state} ->
+        do_start_provisioner(
+          subscribed_state,
+          resource,
+          label,
+          topic,
+          already_subscribed?,
+          provision_fn
+        )
+
+      {:error, reason} ->
+        log_provisioner_start_failed(label, resource.id, {:pubsub_subscribe_failed, reason})
+        {:error, Map.put(state, :provisioning_failed, true)}
+    end
+  end
+
+  defp do_start_provisioner(state, resource, label, topic, already_subscribed?, provision_fn) do
     %{
-      container_deployment: container_deployment,
       deployment: deployment,
       tenant: tenant
     } = state
 
-    %{id: id} = container_deployment
+    mode = Map.get(state, :child_mode, Map.get(state, :mode, :auto))
 
-    topic = ContainerProvisioner.Core.topic(container_deployment)
-
-    # Subscribe to the container_deployment readiness
-    Phoenix.PubSub.subscribe(Edgehog.PubSub, topic)
-
-    # Start the provisioner
-    case ContainerProvisioner.provision(container_deployment, tenant,
-           deployment: deployment,
-           mode: state.mode
-         ) do
+    case provision_fn.(resource, tenant, deployment: deployment, mode: mode) do
       {:ok, _pid} ->
-        state
-        |> Map.update(:containers_to_provision, [], &[container_deployment | &1])
-        |> Map.put(:container_provisioning, :started)
+        {:ok, state}
 
       {:error, reason} ->
-        log_provisioner_start_failed("container", id, reason)
+        failed_state =
+          if already_subscribed?, do: state, else: unsubscribe_topic(state, topic)
 
-        state
-        |> Map.put(:container_provisioning, :failed)
-        |> Map.put(:provisioning_failed, true)
+        log_provisioner_start_failed(label, resource.id, reason)
+        {:error, Map.put(failed_state, :provisioning_failed, true)}
     end
   end
 
-  defp maybe_provision_container(%{provisioning_failed: true} = state), do: state
+  # Internal State Helpers
 
-  defp maybe_provision_container(state) do
-    if Enum.empty?(state.secrets_to_provision) and Enum.empty?(state.secret_refs_to_provision) do
-      provision_container(state)
+  defp fetch_collections(loaded) do
+    Enum.reduce_while(@collection_mappings, {:ok, %{}}, fn {source_key, _pending, _status},
+                                                           {:ok, acc} ->
+      case Map.get(loaded, source_key) do
+        list when is_list(list) ->
+          {:cont, {:ok, Map.put(acc, source_key, list)}}
+
+        nil ->
+          {:cont, {:ok, Map.put(acc, source_key, [])}}
+
+        %Ash.NotLoaded{} ->
+          {:halt, {:error, {:association_not_loaded, source_key}}}
+
+        other ->
+          {:halt, {:error, {:invalid_association, source_key, other}}}
+      end
+    end)
+  end
+
+  defp subscribe_once(state, topic) do
+    subscribed = Map.get(state, :subscribed_topics, MapSet.new())
+
+    if MapSet.member?(subscribed, topic) do
+      {:ok, state}
     else
-      state
+      case Phoenix.PubSub.subscribe(Edgehog.PubSub, topic) do
+        :ok ->
+          {:ok, Map.put(state, :subscribed_topics, MapSet.put(subscribed, topic))}
+
+        {:error, _reason} = error ->
+          error
+      end
     end
+  end
+
+  defp unsubscribe_topic(state, topic) do
+    Phoenix.PubSub.unsubscribe(Edgehog.PubSub, topic)
+    Map.update(state, :subscribed_topics, MapSet.new(), &MapSet.delete(&1, topic))
   end
 
   # Logging functions
@@ -774,6 +714,16 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     )
   end
 
+  def log_provisioner_failed(container_deployment_id, %{__struct__: mod, id: id}) do
+    Logger.warning(
+      "Provisioner #{inspect(mod)} (#{id}) for container deployment #{container_deployment_id} reported failure. Failing the container deployment."
+    )
+  end
+
+  def log_provisioner_failed(container_deployment_id, _payload) do
+    log_provisioner_failed(container_deployment_id)
+  end
+
   def log_provisioning_failed(container_deployment_id) do
     Logger.warning("Container deployment #{container_deployment_id} provisioning failed.")
   end
@@ -781,6 +731,12 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
   def log_provisioner_start_failed(resource_type, resource_id, reason) do
     Logger.warning(
       "Error while starting #{resource_type} #{resource_id} provisioner: #{inspect(reason)}"
+    )
+  end
+
+  def log_broadcast_failed(container_deployment_id, event_name, reason) do
+    Logger.error(
+      "Failed to broadcast #{inspect(event_name)} for container deployment #{container_deployment_id}: #{inspect(reason)}"
     )
   end
 end
