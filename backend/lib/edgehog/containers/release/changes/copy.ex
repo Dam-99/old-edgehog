@@ -155,7 +155,7 @@ defmodule Edgehog.Containers.Release.Changes.Copy do
 
     secret_refs_inputs =
       Enum.map(container.secret_refs, fn secret_ref ->
-        Map.take(secret_ref, [:target, :uid, :gid, :mod, :secret_id])
+        Map.take(secret_ref, [:target, :uid, :gid, :mode, :secret_id])
       end)
 
     container
