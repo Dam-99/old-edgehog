@@ -38,6 +38,7 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
   alias Edgehog.Containers.Network
   alias Edgehog.Containers.Release.Deployment
   alias Edgehog.Containers.Secret.Deployment, as: SecretDeployment
+  alias Edgehog.Containers.SecretRef.Deployment, as: SecretRefDeployment
   alias Edgehog.Containers.Volume
   alias Edgehog.Secrets.Client
 
@@ -271,51 +272,8 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
     test "AvailableSecrets events update and remove secret deployments", context do
       %{conn: conn, realm: realm, device: device, tenant: tenant} = context
 
-      raw_dek = :crypto.strong_rand_bytes(32)
-
-      resp_body =
-        Jason.encode!(%{
-          "data" => %{
-            "plaintext" => Base.encode64(raw_dek),
-            "ciphertext" => "vault:v1:some-wrapped-base64"
-          }
-        })
-
-      stub(Client, :post, fn "/v1/transit/datakey/plaintext/tenant_kek", _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 200, body: resp_body}}
-      end)
-
-      secret = secret_fixture(tenant: tenant)
-
-      container =
-        container_fixture(
-          tenant: tenant,
-          secret_refs: [%{secret_id: secret.id, target: "/run/secrets/app"}]
-        )
-
-      release = release_fixture(tenant: tenant, container_ids: [container.id])
-
-      deployment =
-        deployment_fixture(
-          tenant: tenant,
-          device_id: device.id,
-          release_id: release.id,
-          state: :stopped
-        )
-
-      deployment =
-        Ash.load!(deployment, container_deployments: [:image_deployment, :secret_deployments])
-
-      [container_deployment] = deployment.container_deployments
-      [secret_deployment] = container_deployment.secret_deployments
-
-      set_ready(container_deployment.image_deployment)
-      set_ready(container_deployment)
-
-      Ash.update!(secret_deployment, %{state: :error}, action: :set_state, tenant: tenant)
-
-      deployment = Ash.get!(Deployment, deployment.id, tenant: tenant, load: :is_ready)
-      refute deployment.is_ready
+      %{secret: secret, secret_deployment: secret_deployment} =
+        deployment_with_secret_ref(tenant, device)
 
       path = Routes.astarte_trigger_path(conn, :process_event, tenant.slug)
 
@@ -336,7 +294,6 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
       |> response(200)
 
       assert Ash.get!(SecretDeployment, secret_deployment.id, tenant: tenant).state == :received
-      assert Ash.get!(Deployment, deployment.id, tenant: tenant, load: :is_ready).is_ready
 
       unset_event = put_in(deployment_event, [:event, :value], nil)
 
@@ -347,6 +304,48 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
 
       assert {:error, %Ash.Error.Invalid{}} =
                Ash.get(SecretDeployment, secret_deployment.id, tenant: tenant)
+    end
+
+    test "AvailableSecretRefs updates secret-ref deployment state and readiness", context do
+      %{conn: conn, realm: realm, device: device, tenant: tenant} = context
+
+      %{
+        deployment: deployment,
+        container_deployment: container_deployment,
+        secret_deployment: secret_deployment,
+        secret_ref_deployment: secret_ref_deployment
+      } = deployment_with_secret_ref(tenant, device)
+
+      set_ready(container_deployment.image_deployment)
+      set_ready(container_deployment)
+
+      Ash.update!(secret_deployment, %{state: :received}, action: :set_state, tenant: tenant)
+
+      deployment = Ash.get!(Deployment, deployment.id, tenant: tenant, load: :is_ready)
+      refute deployment.is_ready
+
+      path = Routes.astarte_trigger_path(conn, :process_event, tenant.slug)
+
+      deployment_event = %{
+        device_id: device.device_id,
+        event: %{
+          type: "incoming_data",
+          interface: "io.edgehog.devicemanager.apps.AvailableSecretRefs",
+          path: "/" <> secret_ref_deployment.secret_ref_id <> "/status",
+          value: "Available"
+        },
+        timestamp: DateTime.to_iso8601(DateTime.utc_now())
+      }
+
+      build_conn()
+      |> put_req_header("astarte-realm", realm.name)
+      |> post(path, deployment_event)
+      |> response(200)
+
+      assert Ash.get!(SecretRefDeployment, secret_ref_deployment.id, tenant: tenant).state ==
+               :available
+
+      assert Ash.get!(Deployment, deployment.id, tenant: tenant, load: :is_ready).is_ready
     end
 
     test "AvailableDeployments triggers update deployment status", context do
@@ -1499,6 +1498,62 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
     |> put_req_header("astarte-realm", realm.name)
     |> post(Routes.astarte_trigger_path(conn, :process_event, tenant.slug), event)
     |> response(200)
+  end
+
+  defp deployment_with_secret_ref(tenant, device) do
+    raw_dek = :crypto.strong_rand_bytes(32)
+
+    resp_body =
+      Jason.encode!(%{
+        "data" => %{
+          "plaintext" => Base.encode64(raw_dek),
+          "ciphertext" => "vault:v1:some-wrapped-base64"
+        }
+      })
+
+    stub(Client, :post, fn "/v1/transit/datakey/plaintext/tenant_kek", _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 200, body: resp_body}}
+    end)
+
+    secret = secret_fixture(tenant: tenant)
+
+    container =
+      container_fixture(
+        tenant: tenant,
+        secret_refs: [%{secret_id: secret.id, target: "/run/secrets/app"}]
+      )
+
+    release = release_fixture(tenant: tenant, container_ids: [container.id])
+
+    deployment =
+      deployment_fixture(
+        tenant: tenant,
+        device_id: device.id,
+        release_id: release.id,
+        state: :stopped
+      )
+
+    deployment =
+      Ash.load!(
+        deployment,
+        container_deployments: [
+          :image_deployment,
+          :secret_deployments,
+          :secret_ref_deployments
+        ]
+      )
+
+    [container_deployment] = deployment.container_deployments
+    [secret_deployment] = container_deployment.secret_deployments
+    [secret_ref_deployment] = container_deployment.secret_ref_deployments
+
+    %{
+      deployment: deployment,
+      container_deployment: container_deployment,
+      secret: secret,
+      secret_deployment: secret_deployment,
+      secret_ref_deployment: secret_ref_deployment
+    }
   end
 
   defp set_ready(%Image.Deployment{} = deployment),

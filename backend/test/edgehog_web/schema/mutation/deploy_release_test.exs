@@ -180,7 +180,9 @@ defmodule EdgehogWeb.Schema.Mutation.DeployReleaseTest do
     assert network_option.state == :created
   end
 
-  test "deployRelease relates secret deployments to the container deployment", %{tenant: tenant} do
+  test "deployRelease relates secret and secret-ref deployments to the container deployment", %{
+    tenant: tenant
+  } do
     raw_dek = :crypto.strong_rand_bytes(32)
 
     resp_body =
@@ -223,7 +225,15 @@ defmodule EdgehogWeb.Schema.Mutation.DeployReleaseTest do
     deployment =
       Edgehog.Containers.Release.Deployment
       |> Ash.get!(decoded_id, tenant: tenant)
-      |> Ash.load!([container_deployments: [secret_deployments: [:secret]]], tenant: tenant)
+      |> Ash.load!(
+        [
+          container_deployments: [
+            secret_deployments: [:secret],
+            secret_ref_deployments: [:secret_ref]
+          ]
+        ],
+        tenant: tenant
+      )
 
     assert [
              %{
@@ -233,13 +243,15 @@ defmodule EdgehogWeb.Schema.Mutation.DeployReleaseTest do
                    device_id: device_id,
                    secret: %{id: loaded_secret_id}
                  }
-               ]
+               ],
+               secret_ref_deployments: [%{secret_ref: %{container_id: container_id}}]
              }
            ] = deployment.container_deployments
 
     assert secret_id == secret.id
     assert loaded_secret_id == secret.id
     assert device_id == device.id
+    assert container_id == hd(deployment.container_deployments).container_id
   end
 
   test "deployRelease returns an error when a configured network is not attached to the container",

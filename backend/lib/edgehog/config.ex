@@ -237,7 +237,7 @@ defmodule Edgehog.Config do
   app_env :audit_store_events, :edgehog, :audit_store_events,
     os_env: "EDGEHOG_AUDIT_STORE_EVENTS",
     type: :boolean,
-    default: true
+    default: false
 
   @envdoc """
   The Vault/OpenBao URL endpoint.

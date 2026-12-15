@@ -94,6 +94,7 @@ defmodule Edgehog.Containers.Container.Deployment do
       change Changes.DeployNetworks
       change Changes.DeployVolumes
       change Changes.DeploySecrets
+      change Changes.DeploySecretRefs
       change Changes.DeployDeviceMappings
       change Changes.DeployDeviceRequests
       change Changes.RelateFileBinds
@@ -307,6 +308,13 @@ defmodule Edgehog.Containers.Container.Deployment do
       through Edgehog.Containers.ContainerDeploymentSecretDeployment
       source_attribute_on_join_resource :container_deployment_id
       destination_attribute_on_join_resource :secret_deployment_id
+      public? true
+    end
+
+    many_to_many :secret_ref_deployments, Edgehog.Containers.SecretRef.Deployment do
+      through Edgehog.Containers.ContainerDeploymentSecretRefDeployment
+      source_attribute_on_join_resource :container_deployment_id
+      destination_attribute_on_join_resource :secret_ref_deployment_id
       public? true
     end
 

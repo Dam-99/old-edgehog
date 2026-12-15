@@ -35,6 +35,10 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
   alias Edgehog.Containers.NetworkOption
   alias Edgehog.Containers.NetworkOption.Provisioner, as: NetworkOptionProvisioner
   alias Edgehog.Containers.Secret.Deployment.Provisioner, as: SecretDeploymentProvisioner
+
+  alias Edgehog.Containers.SecretRef.Deployment.Provisioner,
+    as: SecretRefDeploymentProvisioner
+
   alias Edgehog.Containers.Volume
 
   require Logger
@@ -54,6 +58,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
       :image_deployment,
       :network_deployments,
       :secret_deployments,
+      :secret_ref_deployments,
       :volume_deployments,
       :device_mapping_deployments,
       :device_request_deployments,
@@ -69,6 +74,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
 
       network_deployments = Map.get(container_deployment, :network_deployments, [])
       secret_deployments = Map.get(container_deployment, :secret_deployments, [])
+      secret_ref_deployments = Map.get(container_deployment, :secret_ref_deployments, [])
       volume_deployments = Map.get(container_deployment, :volume_deployments, [])
       device_mapping_deployments = Map.get(container_deployment, :device_mapping_deployments, [])
       device_request_deployments = Map.get(container_deployment, :device_request_deployments, [])
@@ -82,6 +88,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
        |> Map.put(:image_deployment, image_deployment)
        |> Map.put(:network_deployments, network_deployments)
        |> Map.put(:secret_deployments, secret_deployments)
+       |> Map.put(:secret_ref_deployments, secret_ref_deployments)
        |> Map.put(:volume_deployments, volume_deployments)
        |> Map.put(:device_mapping_deployments, device_mapping_deployments)
        |> Map.put(:device_request_deployments, device_request_deployments)
@@ -103,6 +110,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
           :volumes_to_provision,
           :networks_to_provision,
           :secrets_to_provision,
+          :secret_refs_to_provision,
           :device_mappings_to_provision,
           :device_requests_to_provision,
           :file_binds_to_provision,
@@ -184,7 +192,35 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
 
     remove_matching_secret = &Enum.reject(&1, id_matches)
 
-    Map.update!(state, :secrets_to_provision, remove_matching_secret)
+    state
+    |> Map.update!(:secrets_to_provision, remove_matching_secret)
+    |> maybe_provision_container()
+  end
+
+  def secret_ref_ready(id, state) do
+    id_matches = &(&1.id == id)
+
+    remove_matching_secret_ref = &Enum.reject(&1, id_matches)
+
+    state
+    |> Map.update!(:secret_refs_to_provision, remove_matching_secret_ref)
+    |> maybe_provision_container()
+  end
+
+  def provision_secret_refs(%{secret_ref_provisioning_started: true} = state), do: state
+
+  def provision_secret_refs(state) do
+    new_state =
+      state
+      |> Map.put(:secret_ref_provisioning_started, true)
+      |> Map.put(:secret_refs_to_provision, [])
+
+    new_state =
+      new_state
+      |> Map.get(:secret_ref_deployments, [])
+      |> Enum.reduce(new_state, &provision_secret_ref/2)
+
+    maybe_provision_container(new_state)
   end
 
   @doc """
@@ -293,6 +329,7 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     |> provision_env_files()
     |> provision_network_options()
     |> provision_container()
+    |> provision_secret_refs()
   end
 
   defp provision_secrets(state) do
@@ -301,6 +338,31 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     new_state
     |> Map.get(:secret_deployments, [])
     |> Enum.reduce(new_state, &provision_secret/2)
+  end
+
+  defp provision_secret_ref(secret_ref_deployment, state) do
+    %{
+      deployment: deployment,
+      tenant: tenant
+    } = state
+
+    Phoenix.PubSub.subscribe(
+      Edgehog.PubSub,
+      SecretRefDeploymentProvisioner.Core.topic(secret_ref_deployment)
+    )
+
+    case SecretRefDeploymentProvisioner.provision(
+           secret_ref_deployment,
+           tenant,
+           deployment: deployment
+         ) do
+      {:ok, _pid} ->
+        Map.update(state, :secret_refs_to_provision, [], &[secret_ref_deployment | &1])
+
+      {:error, reason} ->
+        log_provisioner_start_failed("secret reference", secret_ref_deployment.id, reason)
+        Map.put(state, :provisioning_failed, true)
+    end
   end
 
   defp provision_secret(secret_deployment, state) do
@@ -645,6 +707,10 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
     end
   end
 
+  defp provision_container(%{container_provisioning: status} = state)
+       when status in [:started, :completed],
+       do: state
+
   defp provision_container(state) do
     %{
       container_deployment: container_deployment,
@@ -675,6 +741,16 @@ defmodule Edgehog.Containers.Container.Deployment.Orchestrator.Core do
         state
         |> Map.put(:container_provisioning, :failed)
         |> Map.put(:provisioning_failed, true)
+    end
+  end
+
+  defp maybe_provision_container(%{provisioning_failed: true} = state), do: state
+
+  defp maybe_provision_container(state) do
+    if Enum.empty?(state.secrets_to_provision) and Enum.empty?(state.secret_refs_to_provision) do
+      provision_container(state)
+    else
+      state
     end
   end
 

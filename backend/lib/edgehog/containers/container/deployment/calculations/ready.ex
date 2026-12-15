@@ -42,6 +42,7 @@ defmodule Edgehog.Containers.Container.Deployment.Calculations.Ready do
       device_mapping_deployments: :is_ready,
       device_request_deployments: :is_ready,
       secret_deployments: :is_ready,
+      secret_ref_deployments: :is_ready,
       file_binds: :is_ready,
       env_files: :is_ready,
       network_options: :is_ready
@@ -61,6 +62,7 @@ defmodule Edgehog.Containers.Container.Deployment.Calculations.Ready do
           deployment.device_mapping_deployments,
           deployment.device_request_deployments,
           deployment.secret_deployments,
+          deployment.secret_ref_deployments,
           deployment.file_binds,
           deployment.env_files,
           deployment.network_options

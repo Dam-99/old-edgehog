@@ -50,6 +50,7 @@ defmodule Edgehog.Containers.Supervisor do
       {Registry, keys: :unique, name: Containers.EnvFile.Provisioner.Registry},
       {Registry, keys: :unique, name: Containers.NetworkOption.Provisioner.Registry},
       {Registry, keys: :unique, name: Containers.Secret.Deployment.Provisioner.Registry},
+      {Registry, keys: :unique, name: Containers.SecretRef.Deployment.Provisioner.Registry},
       {Registry, keys: :unique, name: Containers.Release.Deployment.Starter.Registry},
 
       # Supervisors
@@ -78,6 +79,8 @@ defmodule Edgehog.Containers.Supervisor do
       {DynamicSupervisor,
        name: Containers.NetworkOption.Provisioner.Supervisor, strategy: :one_for_one},
       {DynamicSupervisor, name: Containers.Secret.Provisioner.Supervisor, strategy: :one_for_one},
+      {DynamicSupervisor,
+       name: Containers.SecretRef.Provisioner.Supervisor, strategy: :one_for_one},
 
       # Starter supervisor
       {DynamicSupervisor,
