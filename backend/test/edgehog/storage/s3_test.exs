@@ -202,5 +202,42 @@ defmodule Edgehog.Storage.S3Test do
                "https://services.example.com/minio/minio-bucket/uploads/file.bin?"
              )
     end
+
+    test "returns string URLs without duplicating prefix when path already starts with prefix" do
+      Application.put_env(:edgehog, :storage_bucket, "edgehog")
+
+      Application.put_env(:edgehog, :s3_presign_host_config, %{
+        scheme: "https://",
+        host: "services.example.com",
+        port: 443,
+        public_path_prefix: "/edgehog"
+      })
+
+      assert {:ok, %{get_url: read_get_url}} = S3.read_presigned_url("uploads/file.bin")
+      assert is_binary(read_get_url)
+
+      assert String.starts_with?(
+               read_get_url,
+               "https://services.example.com/edgehog/uploads/file.bin?"
+             )
+
+      assert String.contains?(read_get_url, "X-Amz-Signature=")
+
+      assert {:ok, %{get_url: get_url, put_url: put_url}} =
+               S3.create_presigned_urls("uploads/file.bin")
+
+      assert is_binary(get_url)
+      assert is_binary(put_url)
+
+      assert String.starts_with?(
+               get_url,
+               "https://services.example.com/edgehog/uploads/file.bin?"
+             )
+
+      assert String.starts_with?(
+               put_url,
+               "https://services.example.com/edgehog/uploads/file.bin?"
+             )
+    end
   end
 end

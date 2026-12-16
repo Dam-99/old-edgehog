@@ -106,9 +106,12 @@ defmodule Edgehog.Storage.S3 do
   end
 
   defp compose_url(%{path: path} = uri, prefix) do
-    if String.starts_with?(path, prefix <> "/") or path == prefix,
-      do: uri,
-      else: URI.to_string(%{uri | path: prefix <> path})
+    uri =
+      if String.starts_with?(path, prefix <> "/") or path == prefix,
+        do: uri,
+        else: %{uri | path: prefix <> path}
+
+    URI.to_string(uri)
   end
 
   defp extract_errors(errors) do
