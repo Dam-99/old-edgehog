@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2021-2026 SECO Mind Srl
 # SPDX-License-Identifier: Apache-2.0
-FROM node:24.22.2 AS builder
+FROM node:24.22.3 AS builder
 
 WORKDIR /app
 ADD package*.json ./
