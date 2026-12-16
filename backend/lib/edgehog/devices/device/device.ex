@@ -125,6 +125,7 @@ defmodule Edgehog.Devices.Device do
       change Changes.InitializeFromDeviceStatus
       change Changes.SetupReconciler
       change Changes.DeployPending
+      change Changes.SyncPublicKeys
 
       # Only if created
       change set_attribute(:device_id, arg(:device_id))
