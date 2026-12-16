@@ -52,12 +52,16 @@ const sidebarLinks = [
   ["System Models", "/system-models"],
   ["Hardware Types", "/hardware-types"],
   ["Applications", "/applications"],
-  ["Image Credentials", "/image-credentials"],
   ["Volumes", "/volumes"],
   ["Networks", "/networks"],
   ["Containers", "/containers"],
   ["Deployments", "/deployments"],
   ["Application Campaigns", "/deployment-campaigns"],
+  ["Allowed Registries", "/allowed-registries"],
+  ["Public Keys", "/public-keys"],
+  ["Image Policies", "/image-policies"],
+  ["Image Credentials", "/image-credentials"],
+  ["Security Campaigns", "/security-campaigns"],
   ["Logout", "/logout"],
 ];
 

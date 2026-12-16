@@ -26,6 +26,9 @@ import type { hooks_FilesOptionsFragment$key } from "@/api/__generated__/hooks_F
 import { hooks_SystemModelsOptionsFragment$key } from "@/api/__generated__/hooks_SystemModelsOptionsFragment.graphql";
 import { hooks_AllowedRegistriesOptionsFragment$key } from "@/api/__generated__/hooks_AllowedRegistriesOptionsFragment.graphql";
 import { hooks_SecretsOptionsFragment$key } from "@/api/__generated__/hooks_SecretsOptionsFragment.graphql";
+import type { hooks_PublicKeysOptionsFragment$key } from "@/api/__generated__/hooks_PublicKeysOptionsFragment.graphql";
+import type { hooks_ImagePoliciesOptionsFragment$key } from "@/api/__generated__/hooks_ImagePoliciesOptionsFragment.graphql";
+import type { hooks_ChannelsOptionsFragment$key } from "@/api/__generated__/hooks_ChannelsOptionsFragment.graphql";
 
 type Option = {
   value: string;
@@ -136,6 +139,47 @@ export const ALLOWED_REGISTRIES_OPTIONS_FRAGMENT = graphql`
 export const SECRETS_OPTIONS_FRAGMENT = graphql`
   fragment hooks_SecretsOptionsFragment on RootQueryType {
     secrets {
+      edges {
+        node {
+          id
+          name
+        }
+      }
+    }
+  }
+`;
+
+export const PUBLIC_KEYS_OPTIONS_FRAGMENT = graphql`
+  fragment hooks_PublicKeysOptionsFragment on RootQueryType {
+    publicKeys(first: 250, filter: { inDeletion: { eq: false } }) {
+      edges {
+        node {
+          id
+          fingerprint
+          pem
+        }
+      }
+    }
+  }
+`;
+
+export const IMAGE_POLICIES_OPTIONS_FRAGMENT = graphql`
+  fragment hooks_ImagePoliciesOptionsFragment on RootQueryType {
+    imagePolicies(first: 250, filter: { inDeletion: { eq: false } }) {
+      edges {
+        node {
+          id
+          repository
+          type
+        }
+      }
+    }
+  }
+`;
+
+export const CHANNELS_OPTIONS_FRAGMENT = graphql`
+  fragment hooks_ChannelsOptionsFragment on RootQueryType {
+    channels(first: 250) {
       edges {
         node {
           id
@@ -307,6 +351,74 @@ export const useSecretsOptions = (
   return (
     data.secrets?.edges?.flatMap((edge) => {
       if (!edge?.node) return [];
+
+      return [
+        {
+          value: edge.node.id,
+          label: edge.node.name,
+        },
+      ];
+    }) ?? []
+  );
+};
+
+export const usePublicKeyOptions = (
+  queryRef: hooks_PublicKeysOptionsFragment$key,
+  options?: { onlyWithPem?: boolean },
+): Option[] => {
+  const data = useFragment(PUBLIC_KEYS_OPTIONS_FRAGMENT, queryRef);
+
+  return (
+    data.publicKeys?.edges?.flatMap((edge) => {
+      if (!edge?.node) {
+        return [];
+      }
+
+      if (options?.onlyWithPem && edge.node.pem == null) {
+        return [];
+      }
+
+      return [
+        {
+          value: edge.node.id,
+          label: edge.node.fingerprint,
+        },
+      ];
+    }) ?? []
+  );
+};
+
+export const useImagePolicyOptions = (
+  queryRef: hooks_ImagePoliciesOptionsFragment$key,
+): Option[] => {
+  const data = useFragment(IMAGE_POLICIES_OPTIONS_FRAGMENT, queryRef);
+
+  return (
+    data.imagePolicies?.edges?.flatMap((edge) => {
+      if (!edge?.node) {
+        return [];
+      }
+
+      return [
+        {
+          value: edge.node.id,
+          label: edge.node.repository,
+        },
+      ];
+    }) ?? []
+  );
+};
+
+export const useChannelOptions = (
+  queryRef: hooks_ChannelsOptionsFragment$key,
+): Option[] => {
+  const data = useFragment(CHANNELS_OPTIONS_FRAGMENT, queryRef);
+
+  return (
+    data.channels?.edges?.flatMap((edge) => {
+      if (!edge?.node) {
+        return [];
+      }
 
       return [
         {

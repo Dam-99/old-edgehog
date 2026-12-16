@@ -47,11 +47,17 @@ defmodule Edgehog.Campaigns.Telemetry do
   def campaign_started(campaign) do
     %{type: mechanism_type, value: mechanism} = campaign.campaign_mechanism
 
+    target_groups =
+      case campaign.channel do
+        %{target_groups: groups} when is_list(groups) -> length(groups)
+        _ -> 0
+      end
+
     measurements = %{
       count: 1,
       targets: campaign.total_target_count,
       max_in_progress_operations: mechanism.max_in_progress_operations,
-      target_groups: length(campaign.channel.target_groups),
+      target_groups: target_groups,
       max_retries: mechanism.request_retries,
       max_failure_percentage: round(mechanism.max_failure_percentage)
     }

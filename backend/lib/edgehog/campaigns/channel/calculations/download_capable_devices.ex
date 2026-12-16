@@ -22,14 +22,11 @@ defmodule Edgehog.Campaigns.Channel.Calculations.DownloadCapableDevices do
   @moduledoc false
   use Ash.Resource.Calculation
 
+  alias Edgehog.Campaigns.Channel.Calculations.TargetDevices
+
   @impl Ash.Resource.Calculation
-  def calculate(channels, _opts, _context) do
-    channels
-    |> Ash.load!(target_groups: [:devices])
-    |> Enum.map(fn channel ->
-      channel.target_groups
-      |> Enum.flat_map(& &1.devices)
-      |> Enum.uniq_by(& &1.id)
-    end)
-  end
+  defdelegate load(query, opts, context), to: TargetDevices
+
+  @impl Ash.Resource.Calculation
+  defdelegate calculate(channels, opts, context), to: TargetDevices
 end

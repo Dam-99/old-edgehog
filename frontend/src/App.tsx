@@ -50,6 +50,15 @@ import SecretCreate from "@/pages/SecretCreate";
 import AllowedRegistries from "@/pages/AllowedRegistries";
 import AllowedRegistry from "@/pages/AllowedRegistry";
 import AllowedRegistryCreate from "@/pages/AllowedRegistryCreate";
+import PublicKeys from "@/pages/PublicKeys";
+import PublicKey from "@/pages/PublicKey";
+import PublicKeyCreate from "@/pages/PublicKeyCreate";
+import ImagePolicies from "@/pages/ImagePolicies";
+import ImagePolicy from "@/pages/ImagePolicy";
+import ImagePolicyCreate from "@/pages/ImagePolicyCreate";
+import SecurityCampaigns from "@/pages/SecurityCampaigns";
+import SecurityCampaign from "@/pages/SecurityCampaign";
+import SecurityCampaignCreate from "@/pages/SecurityCampaignCreate";
 import Login from "@/pages/Login";
 import Logout from "@/pages/Logout";
 import Release from "@/pages/Release";
@@ -127,6 +136,15 @@ const authenticatedRoutes: RouterRule[] = [
   { path: Route.allowedRegistries, element: <AllowedRegistries /> },
   { path: Route.allowedRegistriesEdit, element: <AllowedRegistry /> },
   { path: Route.allowedRegistriesNew, element: <AllowedRegistryCreate /> },
+  { path: Route.publicKeys, element: <PublicKeys /> },
+  { path: Route.publicKeysEdit, element: <PublicKey /> },
+  { path: Route.publicKeysNew, element: <PublicKeyCreate /> },
+  { path: Route.imagePolicies, element: <ImagePolicies /> },
+  { path: Route.imagePoliciesEdit, element: <ImagePolicy /> },
+  { path: Route.imagePoliciesNew, element: <ImagePolicyCreate /> },
+  { path: Route.securityCampaigns, element: <SecurityCampaigns /> },
+  { path: Route.securityCampaignsNew, element: <SecurityCampaignCreate /> },
+  { path: Route.securityCampaignsEdit, element: <SecurityCampaign /> },
   { path: Route.channels, element: <Channels /> },
   { path: Route.channelsEdit, element: <ChannelsEdit /> },
   { path: Route.channelsNew, element: <ChannelsCreate /> },

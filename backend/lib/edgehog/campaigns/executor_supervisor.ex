@@ -28,6 +28,21 @@ defmodule Edgehog.Campaigns.ExecutorSupervisor do
 
   @mix_env Mix.env()
 
+  @executor_modules %{
+    deployment_deploy: CampaignMechanism.DeploymentDeploy.Executor,
+    deployment_start: CampaignMechanism.DeploymentStart.Executor,
+    deployment_stop: CampaignMechanism.DeploymentStop.Executor,
+    deployment_delete: CampaignMechanism.DeploymentDelete.Executor,
+    deployment_upgrade: CampaignMechanism.DeploymentUpgrade.Executor,
+    firmware_upgrade: CampaignMechanism.FirmwareUpgrade.Executor,
+    file_download: CampaignMechanism.FileDownload.Executor,
+    public_key_add: CampaignMechanism.PublicKeyAdd.Executor,
+    public_key_unset: CampaignMechanism.PublicKeyUnset.Executor,
+    image_policy_add: CampaignMechanism.ImagePolicyAdd.Executor,
+    image_policy_update: CampaignMechanism.ImagePolicyUpdate.Executor,
+    image_policy_unset: CampaignMechanism.ImagePolicyUnset.Executor
+  }
+
   # Public API
 
   def start_link(init_arg) do
@@ -85,15 +100,7 @@ defmodule Edgehog.Campaigns.ExecutorSupervisor do
     # without us being ready to test it
     args = base_args ++ executor_test_args()
 
-    case mechanism_type do
-      :deployment_deploy -> {CampaignMechanism.DeploymentDeploy.Executor, args}
-      :deployment_start -> {CampaignMechanism.DeploymentStart.Executor, args}
-      :deployment_stop -> {CampaignMechanism.DeploymentStop.Executor, args}
-      :deployment_delete -> {CampaignMechanism.DeploymentDelete.Executor, args}
-      :deployment_upgrade -> {CampaignMechanism.DeploymentUpgrade.Executor, args}
-      :firmware_upgrade -> {CampaignMechanism.FirmwareUpgrade.Executor, args}
-      :file_download -> {CampaignMechanism.FileDownload.Executor, args}
-    end
+    {Map.fetch!(@executor_modules, mechanism_type), args}
   end
 
   case @mix_env do

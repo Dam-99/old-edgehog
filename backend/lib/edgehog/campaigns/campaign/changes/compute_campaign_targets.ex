@@ -34,7 +34,10 @@ defmodule Edgehog.Campaigns.Campaign.Changes.ComputeCampaignTargets do
   alias Edgehog.Campaigns.Campaign.Workers.ScheduleCampaign
   alias Edgehog.Campaigns.CampaignTarget
   alias Edgehog.Campaigns.Channel
+  alias Edgehog.Containers.ImagePolicy
+  alias Edgehog.Containers.PublicKey
   alias Edgehog.Containers.Release
+  alias Edgehog.Devices
 
   @deployment_mechanisms [
     :deployment_deploy,
@@ -43,6 +46,9 @@ defmodule Edgehog.Campaigns.Campaign.Changes.ComputeCampaignTargets do
     :deployment_delete,
     :deployment_upgrade
   ]
+
+  @public_key_mechanisms [:public_key_add, :public_key_unset]
+  @image_policy_mechanisms [:image_policy_add, :image_policy_update, :image_policy_unset]
 
   @impl Ash.Resource.Change
   def change(changeset, _opts, %{tenant: tenant}) do
@@ -88,6 +94,37 @@ defmodule Edgehog.Campaigns.Campaign.Changes.ComputeCampaignTargets do
         |> Map.fetch!(:deployable_devices)
 
       {:ok, filter_devices_by_operation(devices, action, release, tenant)}
+    end
+  end
+
+  defp resolve_target_devices(changeset, action, mechanism, tenant)
+       when action in @public_key_mechanisms do
+    with {:ok, _public_key} <- fetch_public_key(changeset, mechanism, tenant) do
+      resolve_property_campaign_devices(changeset, tenant)
+    end
+  end
+
+  defp resolve_target_devices(changeset, action, mechanism, tenant)
+       when action in @image_policy_mechanisms do
+    with {:ok, _image_policy} <- fetch_image_policy(changeset, mechanism, tenant) do
+      resolve_property_campaign_devices(changeset, tenant)
+    end
+  end
+
+  defp resolve_property_campaign_devices(changeset, tenant) do
+    case Ash.Changeset.get_argument(changeset, :channel_id) do
+      nil ->
+        {:ok, Devices.list_devices!(tenant: tenant)}
+
+      _channel_id ->
+        with {:ok, channel} <- fetch_channel(changeset, tenant) do
+          devices =
+            channel
+            |> Ash.load!(:target_devices)
+            |> Map.fetch!(:target_devices)
+
+          {:ok, devices}
+        end
     end
   end
 
@@ -157,6 +194,22 @@ defmodule Edgehog.Campaigns.Campaign.Changes.ComputeCampaignTargets do
            Ash.get(Release, campaign_mechanism.release_id, tenant: tenant) do
       {:error,
        Ash.Changeset.add_error(changeset, field: :release_id, message: "could not be found")}
+    end
+  end
+
+  defp fetch_public_key(changeset, campaign_mechanism, tenant) do
+    with {:error, _reason} <-
+           Ash.get(PublicKey, campaign_mechanism.public_key_id, tenant: tenant) do
+      {:error,
+       Ash.Changeset.add_error(changeset, field: :public_key_id, message: "could not be found")}
+    end
+  end
+
+  defp fetch_image_policy(changeset, campaign_mechanism, tenant) do
+    with {:error, _reason} <-
+           Ash.get(ImagePolicy, campaign_mechanism.image_policy_id, tenant: tenant) do
+      {:error,
+       Ash.Changeset.add_error(changeset, field: :image_policy_id, message: "could not be found")}
     end
   end
 

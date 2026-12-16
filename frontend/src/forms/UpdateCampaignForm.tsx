@@ -235,18 +235,20 @@ const UpdateCampaign = ({ campaignRef }: UpdateCampaignProps) => {
             </div>
           </FormRow>
         )}
-        <FormRow
-          label={
-            <FormattedMessage
-              id="forms.UpdateCampaignForm.channelLabel"
-              defaultMessage="Channel"
-            />
-          }
-        >
-          <Link route={Route.channelsEdit} params={{ channelId: channel.id }}>
-            {channel.name}
-          </Link>
-        </FormRow>
+        {channel && (
+          <FormRow
+            label={
+              <FormattedMessage
+                id="forms.UpdateCampaignForm.channelLabel"
+                defaultMessage="Channel"
+              />
+            }
+          >
+            <Link route={Route.channelsEdit} params={{ channelId: channel.id }}>
+              {channel.name}
+            </Link>
+          </FormRow>
+        )}
       </Col>
       <CampaignMechanismCol campaignMechanism={campaignMechanism} />
     </Row>

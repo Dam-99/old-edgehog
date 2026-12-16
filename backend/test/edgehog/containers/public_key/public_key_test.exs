@@ -23,9 +23,11 @@ defmodule Edgehog.Containers.PublicKeyTest do
 
   import Edgehog.ContainersFixtures
   import Edgehog.TenantsFixtures
+  import Ecto.Query
 
   alias Edgehog.Containers
   alias Edgehog.Containers.PublicKey
+  alias Edgehog.Repo
 
   setup do
     %{tenant: tenant_fixture()}
@@ -189,6 +191,23 @@ defmodule Edgehog.Containers.PublicKeyTest do
                Ash.create(PublicKey, %{label: "duplicate-key", pem: pem}, tenant: tenant)
 
       assert Enum.any?(errors, &(&1.field == :fingerprint))
+    end
+
+    test "rejects upgrading a device-reported stub when in_deletion is true", %{tenant: tenant} do
+      pem = x509_certificate_pem_fixture()
+      {:ok, fingerprint} = PublicKey.Fingerprint.from_pem(pem)
+      {:ok, stub} = Containers.register_device_public_key(fingerprint, tenant: tenant)
+
+      query = from(p in PublicKey, where: p.id == ^stub.id and p.tenant_id == ^tenant.tenant_id)
+      Repo.update_all(query, set: [in_deletion: true])
+
+      assert {:error, %Ash.Error.Invalid{errors: errors}} =
+               Ash.create(PublicKey, %{label: "blocked-upgrade", pem: pem}, tenant: tenant)
+
+      assert Enum.any?(
+               errors,
+               &(&1.field == :fingerprint and &1.message == "has already been taken")
+             )
     end
   end
 end

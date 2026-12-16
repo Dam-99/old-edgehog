@@ -57,6 +57,7 @@ import DeviceSoftwareUpdateTab from "@/components/fleet/devices/tabs/software-up
 import DeviceFileManagementTab from "@/components/fleet/devices/tabs/file-management-tab/FileManagementTab";
 import DeviceApplicationsTab from "@/components/fleet/devices/tabs/applications-tab/ApplicationsTab";
 import DeviceVolumesTab from "@/components/fleet/devices/tabs/volumes-tab/VolumesTab";
+import DeviceSecurityTab from "@/components/fleet/devices/tabs/security-tab/SecurityTab";
 
 const GET_DEVICE_QUERY = graphql`
   query Device_getDevice_Query($id: ID!, $first: Int, $after: String) {
@@ -81,6 +82,7 @@ const GET_DEVICE_QUERY = graphql`
       ...FileManagementTab_fileManagement
         @arguments(storageFirst: $first, storageAfter: $after)
       ...VolumesTab_volumeDeployments
+      ...SecurityTab_security
     }
     ...ApplicationsTab_deployedApplications
   }
@@ -114,6 +116,7 @@ const TAB_KEYS = [
   "device-file-management-tab",
   "device-applications-tab",
   "device-volumes-tab",
+  "device-security-tab",
 ];
 
 interface DeviceContentProps {
@@ -229,6 +232,7 @@ const DeviceContent = ({
             <DeviceFileManagementTab deviceRef={device} />
             <DeviceApplicationsTab deviceRef={deviceData} />
             <DeviceVolumesTab deviceRef={device} />
+            <DeviceSecurityTab deviceRef={device} />
           </Tabs>
         </Stack>
       </Page.Main>

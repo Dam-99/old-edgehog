@@ -79,6 +79,15 @@ defmodule Edgehog.Campaigns.Campaign.Changes.ModifyCampaignMechanism do
     [:release_id] ++ @common_keys
   end
 
+  defp keys_for_type(type) when type in [:public_key_add, :public_key_unset] do
+    [:public_key_id] ++ @common_keys
+  end
+
+  defp keys_for_type(type)
+       when type in [:image_policy_add, :image_policy_update, :image_policy_unset] do
+    [:image_policy_id] ++ @common_keys
+  end
+
   defp keys_for_type(_unknown_type), do: nil
 
   defp update_mechanism(changeset, keys) do

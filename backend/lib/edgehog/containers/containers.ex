@@ -377,8 +377,8 @@ defmodule Edgehog.Containers do
         description "Updates an existing public key."
       end
 
-      destroy PublicKey, :delete_public_key, :destroy do
-        description "Deletes a public key."
+      update PublicKey, :delete_public_key, :delete do
+        description "Marks a public key for deletion and starts a fleet-wide unset campaign."
       end
 
       create ImagePolicy, :create_image_policy, :create do
@@ -393,8 +393,8 @@ defmodule Edgehog.Containers do
         relay_id_translations input: [public_key_id: :public_key]
       end
 
-      destroy ImagePolicy, :delete_image_policy, :destroy do
-        description "Deletes an image policy."
+      update ImagePolicy, :delete_image_policy, :delete do
+        description "Marks an image policy for deletion and starts a fleet-wide unset campaign."
       end
 
       create Secret, :create_secret, :create do
@@ -617,6 +617,7 @@ defmodule Edgehog.Containers do
       define :fetch_public_key_by_fingerprint, action: :read, get_by: [:fingerprint]
       define :register_device_public_key, action: :from_device, args: [:fingerprint]
       define :update_public_key, action: :update
+      define :delete_public_key, action: :delete
       define :destroy_public_key, action: :destroy
     end
 
@@ -624,6 +625,7 @@ defmodule Edgehog.Containers do
       define :fetch_image_policy, action: :read, get_by: [:id]
       define :fetch_image_policy_by_registry_id, action: :read, get_by: [:registry_id]
       define :update_image_policy, action: :update
+      define :delete_image_policy, action: :delete
       define :destroy_image_policy, action: :destroy
     end
 

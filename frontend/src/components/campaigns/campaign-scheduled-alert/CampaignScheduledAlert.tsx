@@ -58,7 +58,7 @@ type CampaignScheduledAlertProps = {
   scheduledAt?: string | null;
   isValidScheduledDate: boolean;
   formattedScheduledDate: ReactNode;
-  onEdit: () => void;
+  onEdit?: () => void;
   onDelete: () => void;
 };
 
@@ -120,14 +120,16 @@ const CampaignScheduledAlert = ({
         </div>
 
         <div className="d-flex gap-2 ms-auto">
-          <Button variant="outline-dark" size="sm" onClick={onEdit}>
-            <Icon icon="edit" className="me-2" />
+          {onEdit && (
+            <Button variant="outline-dark" size="sm" onClick={onEdit}>
+              <Icon icon="edit" className="me-2" />
 
-            <FormattedMessage
-              id="components.campaigns.campaign-scheduled-alert.CampaignScheduledAlert.editCampaign"
-              defaultMessage="Edit Campaign"
-            />
-          </Button>
+              <FormattedMessage
+                id="components.campaigns.campaign-scheduled-alert.CampaignScheduledAlert.editCampaign"
+                defaultMessage="Edit Campaign"
+              />
+            </Button>
+          )}
 
           <Button variant="outline-danger" size="sm" onClick={onDelete}>
             <Icon icon="delete" className="me-2" />

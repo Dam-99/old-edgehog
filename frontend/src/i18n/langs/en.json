@@ -2308,6 +2308,39 @@
   "components.fleet.devices.tabs.runtime-info-tab.RuntimeInfoTab.version": {
     "defaultMessage": "Version"
   },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.imagePoliciesTitle": {
+    "defaultMessage": "Available Image Policies"
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.keyFingerprintCol": {
+    "defaultMessage": "Fingerprint"
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.noImagePolicies": {
+    "defaultMessage": "No image policies reported by this device."
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.noPublicKeys": {
+    "defaultMessage": "No public keys reported by this device."
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.publicKeysTitle": {
+    "defaultMessage": "Available Public Keys"
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.registryIdCol": {
+    "defaultMessage": "Registry ID"
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.statusCol": {
+    "defaultMessage": "Status"
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.statusError": {
+    "defaultMessage": "Error"
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.statusMissing": {
+    "defaultMessage": "Missing"
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.statusPresent": {
+    "defaultMessage": "Present"
+  },
+  "components.fleet.devices.tabs.security-tab.SecurityTab.title": {
+    "defaultMessage": "Security"
+  },
   "components.fleet.devices.tabs.software-update-tab.SoftwareUpdateTab.manualOTAUpdate": {
     "defaultMessage": "Manual OTA Update"
   },
@@ -2443,9 +2476,6 @@
   "components.layout.sidebar.Sidebar.devicesLabel": {
     "defaultMessage": "Devices"
   },
-  "components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.allowedRegistriesLabel": {
-    "defaultMessage": "Allowed Registries"
-  },
   "components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.applicationsLabel": {
     "defaultMessage": "Applications"
   },
@@ -2457,9 +2487,6 @@
   },
   "components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.deploymentsLabel": {
     "defaultMessage": "Deployments"
-  },
-  "components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.imageCredentialsLabel": {
-    "defaultMessage": "Image Credentials"
   },
   "components.layout.sidebar.groups.apps-sidebar-group.AppsSidebarGroup.networksLabel": {
     "defaultMessage": "Networks"
@@ -2502,6 +2529,24 @@
   },
   "components.layout.sidebar.groups.ota-sidebar-group.OtaSidebarGroup.updateCampaignsLabel": {
     "defaultMessage": "Update Campaigns"
+  },
+  "components.layout.sidebar.groups.security-sidebar-group.SecuritySidebarGroup.allowedRegistriesLabel": {
+    "defaultMessage": "Allowed Registries"
+  },
+  "components.layout.sidebar.groups.security-sidebar-group.SecuritySidebarGroup.imageCredentialsLabel": {
+    "defaultMessage": "Image Credentials"
+  },
+  "components.layout.sidebar.groups.security-sidebar-group.SecuritySidebarGroup.imagePoliciesLabel": {
+    "defaultMessage": "Image Policies"
+  },
+  "components.layout.sidebar.groups.security-sidebar-group.SecuritySidebarGroup.publicKeysLabel": {
+    "defaultMessage": "Public Keys"
+  },
+  "components.layout.sidebar.groups.security-sidebar-group.SecuritySidebarGroup.securityCampaignsLabel": {
+    "defaultMessage": "Security Campaigns"
+  },
+  "components.layout.sidebar.groups.security-sidebar-group.SecuritySidebarGroup.securityLabel": {
+    "defaultMessage": "Security"
   },
   "components.layout.sidebar.sidebar-footer.SidebarFooter.documentationLabel": {
     "defaultMessage": "Documentation"
@@ -2687,6 +2732,96 @@
   },
   "components.ota.update-campaigns.update-targets-tabs.UpdateTargetsTabs.updateTargetsLabel": {
     "defaultMessage": "Devices"
+  },
+  "components.security.image-policies-table.ImagePoliciesTable.publicKeyTitle": {
+    "defaultMessage": "Public Key"
+  },
+  "components.security.image-policies-table.ImagePoliciesTable.repositoryTitle": {
+    "defaultMessage": "Repository"
+  },
+  "components.security.image-policies-table.ImagePoliciesTable.statusTitle": {
+    "defaultMessage": "Status"
+  },
+  "components.security.image-policies-table.ImagePoliciesTable.typeTitle": {
+    "defaultMessage": "Policy Type"
+  },
+  "components.security.policy-type-badge.PolicyTypeBadge.reject": {
+    "defaultMessage": "Reject"
+  },
+  "components.security.policy-type-badge.PolicyTypeBadge.signedBy": {
+    "defaultMessage": "Signed by"
+  },
+  "components.security.public-keys-table.PublicKeysTable.fingerprintTitle": {
+    "defaultMessage": "Fingerprint"
+  },
+  "components.security.public-keys-table.PublicKeysTable.labelTitle": {
+    "defaultMessage": "Label"
+  },
+  "components.security.public-keys-table.PublicKeysTable.statusTitle": {
+    "defaultMessage": "Status"
+  },
+  "components.security.resource-sync-badge.ResourceSyncBadge.active": {
+    "defaultMessage": "Active"
+  },
+  "components.security.resource-sync-badge.ResourceSyncBadge.inDeletion": {
+    "defaultMessage": "In deletion"
+  },
+  "components.security.resource-sync-badge.ResourceSyncBadge.syncing": {
+    "defaultMessage": "Syncing"
+  },
+  "components.security.security-campaign-targets-tabs.SecurityCampaignTargetsTabs.completionTimestampTitle": {
+    "defaultMessage": "Completion Time"
+  },
+  "components.security.security-campaign-targets-tabs.SecurityCampaignTargetsTabs.deviceNameTitle": {
+    "defaultMessage": "Device Name"
+  },
+  "components.security.security-campaign-targets-tabs.SecurityCampaignTargetsTabs.latestAttemptTitle": {
+    "defaultMessage": "Latest Attempt"
+  },
+  "components.security.security-campaign-targets-tabs.SecurityCampaignTargetsTabs.retryCountTitle": {
+    "defaultMessage": "Retries"
+  },
+  "components.security.security-campaign-targets-tabs.SecurityCampaignTargetsTabs.title": {
+    "defaultMessage": "Campaign Targets"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.fleetWide": {
+    "defaultMessage": "Fleet-wide"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.nameTitle": {
+    "defaultMessage": "Campaign Name"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.opImagePolicyAdd": {
+    "defaultMessage": "Image Policy Add"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.opImagePolicyUnset": {
+    "defaultMessage": "Image Policy Unset"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.opImagePolicyUpdate": {
+    "defaultMessage": "Image Policy Update"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.opPublicKeyAdd": {
+    "defaultMessage": "Public Key Add"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.opPublicKeyUnset": {
+    "defaultMessage": "Public Key Unset"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.operationTitle": {
+    "defaultMessage": "Operation"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.outcomeTitle": {
+    "defaultMessage": "Outcome"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.resourceDeleted": {
+    "defaultMessage": "Removed"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.resourceTitle": {
+    "defaultMessage": "Target Resource"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.scopeTitle": {
+    "defaultMessage": "Scope"
+  },
+  "components.security.security-campaigns-table.SecurityCampaignsTable.statusTitle": {
+    "defaultMessage": "Status"
   },
   "components.ui.collapse-item.CollapseItem.collapseList": {
     "defaultMessage": "Collapse list"
@@ -3546,6 +3681,30 @@
   "forms.CreateImageCredential.usernameLabel": {
     "defaultMessage": "Username"
   },
+  "forms.CreateImagePolicy.noPublicKeysHint": {
+    "defaultMessage": "No active public keys available. <link>Create a Public Key</link> first."
+  },
+  "forms.CreateImagePolicy.publicKeyLabel": {
+    "defaultMessage": "Public Key"
+  },
+  "forms.CreateImagePolicy.publicKeyPlaceholder": {
+    "defaultMessage": "Select a public key..."
+  },
+  "forms.CreateImagePolicy.repositoryLabel": {
+    "defaultMessage": "Repository Scope"
+  },
+  "forms.CreateImagePolicy.submitButton": {
+    "defaultMessage": "Create"
+  },
+  "forms.CreateImagePolicy.typeLabel": {
+    "defaultMessage": "Policy Type"
+  },
+  "forms.CreateImagePolicy.typeReject": {
+    "defaultMessage": "Reject"
+  },
+  "forms.CreateImagePolicy.typeSignedBy": {
+    "defaultMessage": "Signed by"
+  },
   "forms.CreateNetwork.deleteButton": {
     "defaultMessage": "Delete"
   },
@@ -3572,6 +3731,18 @@
   },
   "forms.CreateNetwork.updateButton": {
     "defaultMessage": "Update"
+  },
+  "forms.CreatePublicKey.labelLabel": {
+    "defaultMessage": "Label"
+  },
+  "forms.CreatePublicKey.loadFileButton": {
+    "defaultMessage": "Load from .pem / .crt file"
+  },
+  "forms.CreatePublicKey.pemLabel": {
+    "defaultMessage": "X.509 Certificate (PEM)"
+  },
+  "forms.CreatePublicKey.submitButton": {
+    "defaultMessage": "Create"
   },
   "forms.CreateRelease.addDependenciesButton": {
     "defaultMessage": "Add Dependencies"
@@ -3622,6 +3793,60 @@
     "defaultMessage": "Secret Name"
   },
   "forms.CreateSecret.submitButton": {
+    "defaultMessage": "Create"
+  },
+  "forms.CreateSecurityCampaign.channelLabel": {
+    "defaultMessage": "Channel (Optional)"
+  },
+  "forms.CreateSecurityCampaign.channelPlaceholder": {
+    "defaultMessage": "Leave empty to target all devices (Fleet-wide)"
+  },
+  "forms.CreateSecurityCampaign.imagePolicyLabel": {
+    "defaultMessage": "Image Policy"
+  },
+  "forms.CreateSecurityCampaign.imagePolicyPlaceholder": {
+    "defaultMessage": "Select an image policy..."
+  },
+  "forms.CreateSecurityCampaign.maxFailurePercentageLabel": {
+    "defaultMessage": "Max Failures (%)"
+  },
+  "forms.CreateSecurityCampaign.maxInProgressOperationsLabel": {
+    "defaultMessage": "Max Pending Operations"
+  },
+  "forms.CreateSecurityCampaign.nameLabel": {
+    "defaultMessage": "Campaign Name"
+  },
+  "forms.CreateSecurityCampaign.opImagePolicyAdd": {
+    "defaultMessage": "Image Policy — Add"
+  },
+  "forms.CreateSecurityCampaign.opImagePolicyUnset": {
+    "defaultMessage": "Image Policy — Unset"
+  },
+  "forms.CreateSecurityCampaign.opImagePolicyUpdate": {
+    "defaultMessage": "Image Policy — Update"
+  },
+  "forms.CreateSecurityCampaign.opPublicKeyAdd": {
+    "defaultMessage": "Public Key — Add"
+  },
+  "forms.CreateSecurityCampaign.opPublicKeyUnset": {
+    "defaultMessage": "Public Key — Unset"
+  },
+  "forms.CreateSecurityCampaign.operationTypeLabel": {
+    "defaultMessage": "Operation"
+  },
+  "forms.CreateSecurityCampaign.publicKeyLabel": {
+    "defaultMessage": "Public Key"
+  },
+  "forms.CreateSecurityCampaign.publicKeyPlaceholder": {
+    "defaultMessage": "Select a public key..."
+  },
+  "forms.CreateSecurityCampaign.requestRetriesLabel": {
+    "defaultMessage": "Request Retries"
+  },
+  "forms.CreateSecurityCampaign.requestTimeoutSecondsLabel": {
+    "defaultMessage": "Request Timeout (seconds)"
+  },
+  "forms.CreateSecurityCampaign.submitButton": {
     "defaultMessage": "Create"
   },
   "forms.CreateSystemModel.addPartNumberButton": {
@@ -4020,6 +4245,42 @@
   "forms.ManualOtaFromFileForm.update": {
     "defaultMessage": "Update"
   },
+  "forms.SecurityCampaignForm.fleetWide": {
+    "defaultMessage": "Fleet-wide"
+  },
+  "forms.SecurityCampaignForm.imagePolicyLabel": {
+    "defaultMessage": "Image Policy"
+  },
+  "forms.SecurityCampaignForm.maxFailurePercentageLabel": {
+    "defaultMessage": "Max Failures"
+  },
+  "forms.SecurityCampaignForm.maxInProgressOperationsLabel": {
+    "defaultMessage": "Max Pending Operations"
+  },
+  "forms.SecurityCampaignForm.outcomeLabel": {
+    "defaultMessage": "Outcome"
+  },
+  "forms.SecurityCampaignForm.publicKeyLabel": {
+    "defaultMessage": "Public Key"
+  },
+  "forms.SecurityCampaignForm.requestRetriesLabel": {
+    "defaultMessage": "Request Retries"
+  },
+  "forms.SecurityCampaignForm.requestTimeoutSecondsLabel": {
+    "defaultMessage": "Request Timeout"
+  },
+  "forms.SecurityCampaignForm.resourceRemoved": {
+    "defaultMessage": "Removed"
+  },
+  "forms.SecurityCampaignForm.scopeLabel": {
+    "defaultMessage": "Scope"
+  },
+  "forms.SecurityCampaignForm.statusLabel": {
+    "defaultMessage": "Status"
+  },
+  "forms.SecurityCampaignForm.timeoutSecondsValue": {
+    "defaultMessage": "{seconds} seconds"
+  },
   "forms.UpdateAllowedRegistry.deleteButton": {
     "defaultMessage": "Delete"
   },
@@ -4191,6 +4452,72 @@
   },
   "forms.UpdateImageCredential.usernameLabel": {
     "defaultMessage": "Username"
+  },
+  "forms.UpdateImagePolicy.deleteButton": {
+    "defaultMessage": "Delete"
+  },
+  "forms.UpdateImagePolicy.publicKeyLabel": {
+    "defaultMessage": "Public Key"
+  },
+  "forms.UpdateImagePolicy.publicKeyPlaceholder": {
+    "defaultMessage": "Select a public key..."
+  },
+  "forms.UpdateImagePolicy.registryIdLabel": {
+    "defaultMessage": "Registry ID"
+  },
+  "forms.UpdateImagePolicy.repositoryLabel": {
+    "defaultMessage": "Repository Scope"
+  },
+  "forms.UpdateImagePolicy.resetButton": {
+    "defaultMessage": "Reset"
+  },
+  "forms.UpdateImagePolicy.retryDeleteButton": {
+    "defaultMessage": "Retry Deletion"
+  },
+  "forms.UpdateImagePolicy.statusLabel": {
+    "defaultMessage": "Status"
+  },
+  "forms.UpdateImagePolicy.submitButton": {
+    "defaultMessage": "Update"
+  },
+  "forms.UpdateImagePolicy.typeLabel": {
+    "defaultMessage": "Policy Type"
+  },
+  "forms.UpdateImagePolicy.typeReject": {
+    "defaultMessage": "Reject"
+  },
+  "forms.UpdateImagePolicy.typeSignedBy": {
+    "defaultMessage": "Signed by"
+  },
+  "forms.UpdatePublicKey.deleteButton": {
+    "defaultMessage": "Delete"
+  },
+  "forms.UpdatePublicKey.fingerprintLabel": {
+    "defaultMessage": "Fingerprint"
+  },
+  "forms.UpdatePublicKey.labelLabel": {
+    "defaultMessage": "Label"
+  },
+  "forms.UpdatePublicKey.pemLabel": {
+    "defaultMessage": "X.509 Certificate (PEM)"
+  },
+  "forms.UpdatePublicKey.pemUnavailable": {
+    "defaultMessage": "Not available (reported by device)"
+  },
+  "forms.UpdatePublicKey.referencedByPoliciesHint": {
+    "defaultMessage": "Remove or update all referencing image policies before deleting this public key."
+  },
+  "forms.UpdatePublicKey.resetButton": {
+    "defaultMessage": "Reset"
+  },
+  "forms.UpdatePublicKey.retryDeleteButton": {
+    "defaultMessage": "Retry Deletion"
+  },
+  "forms.UpdatePublicKey.statusLabel": {
+    "defaultMessage": "Status"
+  },
+  "forms.UpdatePublicKey.submitButton": {
+    "defaultMessage": "Update"
   },
   "forms.UpdateRepository.deleteButton": {
     "defaultMessage": "Delete"
@@ -5074,6 +5401,12 @@
   "forms.validation.imageDigestFormat": {
     "defaultMessage": "Invalid digest format. Expected algorithm:hex (e.g. sha256:...)."
   },
+  "forms.validation.imagePolicyPublicKey.required": {
+    "defaultMessage": "A public key is required when the policy type is Signed by."
+  },
+  "forms.validation.imagePolicyRepository.format": {
+    "defaultMessage": "Must be a valid container registry or repository scope (e.g. docker.io, quay.io/my-org, registry.example.com:5000/team/app)."
+  },
   "forms.validation.imageRegistryPortRange": {
     "defaultMessage": "Registry port must be between 1 and 65535."
   },
@@ -5146,8 +5479,14 @@
   "forms.validation.portBindings.format": {
     "defaultMessage": "Invalid port binding format. Use [host_port:]container_port[/protocol]."
   },
+  "forms.validation.publicKeyPem.format": {
+    "defaultMessage": "Must be a valid PEM-encoded X.509 certificate (-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----)."
+  },
   "forms.validation.required": {
     "defaultMessage": "Required."
+  },
+  "forms.validation.securityCampaignResource.required": {
+    "defaultMessage": "Please select a target resource."
   },
   "forms.validation.selfDependency": {
     "defaultMessage": "Container cannot depend on itself."
@@ -5275,6 +5614,15 @@
   "navigation.routeTitle.ImageCredentials": {
     "defaultMessage": "Image Credentials"
   },
+  "navigation.routeTitle.ImagePolicies": {
+    "defaultMessage": "Image Policies"
+  },
+  "navigation.routeTitle.ImagePolicyEdit": {
+    "defaultMessage": "Image Policy Details"
+  },
+  "navigation.routeTitle.ImagePolicyNew": {
+    "defaultMessage": "Create Image Policy"
+  },
   "navigation.routeTitle.Login": {
     "defaultMessage": "Login"
   },
@@ -5289,6 +5637,15 @@
   },
   "navigation.routeTitle.NetworksNew": {
     "defaultMessage": "Create Networks"
+  },
+  "navigation.routeTitle.PublicKeyEdit": {
+    "defaultMessage": "Public Key Details"
+  },
+  "navigation.routeTitle.PublicKeyNew": {
+    "defaultMessage": "Create Public Key"
+  },
+  "navigation.routeTitle.PublicKeys": {
+    "defaultMessage": "Public Keys"
   },
   "navigation.routeTitle.Release": {
     "defaultMessage": "Release"
@@ -5310,6 +5667,15 @@
   },
   "navigation.routeTitle.Secrets": {
     "defaultMessage": "Secrets"
+  },
+  "navigation.routeTitle.SecurityCampaignEdit": {
+    "defaultMessage": "Security Campaign Details"
+  },
+  "navigation.routeTitle.SecurityCampaignNew": {
+    "defaultMessage": "Create Security Campaign"
+  },
+  "navigation.routeTitle.SecurityCampaigns": {
+    "defaultMessage": "Security Campaigns"
   },
   "navigation.routeTitle.SystemModels": {
     "defaultMessage": "System Models"
@@ -5819,6 +6185,45 @@
   "pages.ImageCredentials.title": {
     "defaultMessage": "Image Credentials"
   },
+  "pages.ImagePolicies.createButton": {
+    "defaultMessage": "Create Image Policy"
+  },
+  "pages.ImagePolicies.title": {
+    "defaultMessage": "Image Policies"
+  },
+  "pages.ImagePolicy.activeCampaignBanner": {
+    "defaultMessage": "An active campaign is currently syncing this image policy to devices. Editing and deletion are disabled until it completes."
+  },
+  "pages.ImagePolicy.deleteModal.description": {
+    "defaultMessage": "This will mark <bold>{repository}</bold> for deletion and start a fleet-wide unset campaign to remove it from devices. Once the campaign finishes, the image policy will be permanently deleted."
+  },
+  "pages.ImagePolicy.deleteModal.title": {
+    "defaultMessage": "Delete Image Policy"
+  },
+  "pages.ImagePolicy.deletionErrorFeedback": {
+    "defaultMessage": "Could not delete the Image Policy, please try again."
+  },
+  "pages.ImagePolicy.imagePolicyNotFound.message": {
+    "defaultMessage": "Return to the Image Policies list."
+  },
+  "pages.ImagePolicy.imagePolicyNotFound.title": {
+    "defaultMessage": "Image Policy not found."
+  },
+  "pages.ImagePolicy.inDeletionActiveBanner": {
+    "defaultMessage": "This image policy is currently being removed from devices by an unset campaign. It will be permanently deleted once the campaign finishes."
+  },
+  "pages.ImagePolicy.inDeletionRetryBanner": {
+    "defaultMessage": "This image policy is marked for deletion, but no unset campaign is currently running. Check Security Campaigns or retry deletion below."
+  },
+  "pages.ImagePolicy.updateErrorFeedback": {
+    "defaultMessage": "Could not update the Image Policy, please try again."
+  },
+  "pages.ImagePolicyCreate.creationErrorFeedback": {
+    "defaultMessage": "Could not create the Image Policy, please try again."
+  },
+  "pages.ImagePolicyCreate.title": {
+    "defaultMessage": "Create Image Policy"
+  },
   "pages.Login.authTokenPlaceholder": {
     "defaultMessage": "Auth Token"
   },
@@ -5872,6 +6277,54 @@
   },
   "pages.Networks.title": {
     "defaultMessage": "Networks"
+  },
+  "pages.PublicKey.activeCampaignBanner": {
+    "defaultMessage": "An active campaign is currently syncing this public key to devices. Editing and deletion are disabled until it completes."
+  },
+  "pages.PublicKey.deleteModal.description": {
+    "defaultMessage": "This will mark <bold>{fingerprint}</bold> for deletion and start a fleet-wide unset campaign to remove it from devices. Once the campaign finishes, the public key will be permanently deleted."
+  },
+  "pages.PublicKey.deleteModal.title": {
+    "defaultMessage": "Delete Public Key"
+  },
+  "pages.PublicKey.deletionErrorFeedback": {
+    "defaultMessage": "Could not delete the Public Key, please try again."
+  },
+  "pages.PublicKey.inDeletionActiveBanner": {
+    "defaultMessage": "This public key is currently being removed from devices by an unset campaign. It will be permanently deleted once the campaign finishes."
+  },
+  "pages.PublicKey.inDeletionRetryBanner": {
+    "defaultMessage": "This public key is marked for deletion, but no unset campaign is currently running. Check Security Campaigns or retry deletion below."
+  },
+  "pages.PublicKey.publicKeyNotFound.message": {
+    "defaultMessage": "Return to the Public Keys list."
+  },
+  "pages.PublicKey.publicKeyNotFound.title": {
+    "defaultMessage": "Public Key not found."
+  },
+  "pages.PublicKey.referencingPoliciesRepositoryCol": {
+    "defaultMessage": "Repository"
+  },
+  "pages.PublicKey.referencingPoliciesTitle": {
+    "defaultMessage": "Referenced by Image Policies"
+  },
+  "pages.PublicKey.referencingPoliciesTypeCol": {
+    "defaultMessage": "Type"
+  },
+  "pages.PublicKey.updateErrorFeedback": {
+    "defaultMessage": "Could not update the Public Key, please try again."
+  },
+  "pages.PublicKeyCreate.creationErrorFeedback": {
+    "defaultMessage": "Could not create the Public Key, please try again."
+  },
+  "pages.PublicKeyCreate.title": {
+    "defaultMessage": "Create Public Key"
+  },
+  "pages.PublicKeys.createButton": {
+    "defaultMessage": "Create Public Key"
+  },
+  "pages.PublicKeys.title": {
+    "defaultMessage": "Public Keys"
   },
   "pages.Release.containers": {
     "defaultMessage": "Containers"
@@ -5946,6 +6399,36 @@
   },
   "pages.Secrets.title": {
     "defaultMessage": "Secrets"
+  },
+  "pages.SecurityCampaign.notFound.message": {
+    "defaultMessage": "Return to the Security Campaigns list."
+  },
+  "pages.SecurityCampaign.notFound.title": {
+    "defaultMessage": "Security Campaign not found."
+  },
+  "pages.SecurityCampaign.pauseButton": {
+    "defaultMessage": "Pause"
+  },
+  "pages.SecurityCampaign.pauseErrorFeedback": {
+    "defaultMessage": "Could not pause the campaign, please try again."
+  },
+  "pages.SecurityCampaign.resumeButton": {
+    "defaultMessage": "Resume"
+  },
+  "pages.SecurityCampaign.resumeErrorFeedback": {
+    "defaultMessage": "Could not resume the campaign, please try again."
+  },
+  "pages.SecurityCampaignCreate.creationErrorFeedback": {
+    "defaultMessage": "Could not create the Security Campaign, please try again."
+  },
+  "pages.SecurityCampaignCreate.title": {
+    "defaultMessage": "Create Security Campaign"
+  },
+  "pages.SecurityCampaigns.createButton": {
+    "defaultMessage": "Create Security Campaign"
+  },
+  "pages.SecurityCampaigns.title": {
+    "defaultMessage": "Security Campaigns"
   },
   "pages.SystemModel.creationErrorFeedback": {
     "defaultMessage": "Could not update the system model, please try again."

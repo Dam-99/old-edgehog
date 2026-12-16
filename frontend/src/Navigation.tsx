@@ -71,6 +71,15 @@ enum Route {
   allowedRegistries = "/allowed-registries",
   allowedRegistriesEdit = "/allowed-registries/:allowedRegistryId/edit",
   allowedRegistriesNew = "/allowed-registries/new",
+  publicKeys = "/public-keys",
+  publicKeysEdit = "/public-keys/:publicKeyId/edit",
+  publicKeysNew = "/public-keys/new",
+  imagePolicies = "/image-policies",
+  imagePoliciesEdit = "/image-policies/:imagePolicyId/edit",
+  imagePoliciesNew = "/image-policies/new",
+  securityCampaigns = "/security-campaigns",
+  securityCampaignsNew = "/security-campaigns/new",
+  securityCampaignsEdit = "/security-campaigns/:securityCampaignId/:activeTab?",
   volumes = "/volumes",
   volumeEdit = "/volumes/:volumeId",
   volumesNew = "/volumes/new",
@@ -151,6 +160,12 @@ const matchingParametricRoute = (
     case Route.secretsNew:
     case Route.allowedRegistries:
     case Route.allowedRegistriesNew:
+    case Route.publicKeys:
+    case Route.publicKeysNew:
+    case Route.imagePolicies:
+    case Route.imagePoliciesNew:
+    case Route.securityCampaigns:
+    case Route.securityCampaignsNew:
     case Route.volumes:
     case Route.volumesNew:
     case Route.networks:
@@ -307,6 +322,30 @@ const matchingParametricRoute = (
         ? {
             route,
             params: { allowedRegistryId: params.allowedRegistryId },
+          }
+        : null;
+    case Route.publicKeysEdit:
+      return params && typeof params["publicKeyId"] === "string"
+        ? {
+            route,
+            params: { publicKeyId: params.publicKeyId },
+          }
+        : null;
+    case Route.imagePoliciesEdit:
+      return params && typeof params["imagePolicyId"] === "string"
+        ? {
+            route,
+            params: { imagePolicyId: params.imagePolicyId },
+          }
+        : null;
+    case Route.securityCampaignsEdit:
+      return params && typeof params["securityCampaignId"] === "string"
+        ? {
+            route,
+            params: {
+              securityCampaignId: params.securityCampaignId,
+              activeTab: params.activeTab,
+            },
           }
         : null;
     case Route.volumeEdit:
@@ -555,6 +594,42 @@ const routeTitles: Record<Route, MessageDescriptor> = defineMessages({
   [Route.allowedRegistriesEdit]: {
     id: "navigation.routeTitle.AllowedRegistryEdit",
     defaultMessage: "Allowed Registry Details",
+  },
+  [Route.publicKeys]: {
+    id: "navigation.routeTitle.PublicKeys",
+    defaultMessage: "Public Keys",
+  },
+  [Route.publicKeysNew]: {
+    id: "navigation.routeTitle.PublicKeyNew",
+    defaultMessage: "Create Public Key",
+  },
+  [Route.publicKeysEdit]: {
+    id: "navigation.routeTitle.PublicKeyEdit",
+    defaultMessage: "Public Key Details",
+  },
+  [Route.imagePolicies]: {
+    id: "navigation.routeTitle.ImagePolicies",
+    defaultMessage: "Image Policies",
+  },
+  [Route.imagePoliciesNew]: {
+    id: "navigation.routeTitle.ImagePolicyNew",
+    defaultMessage: "Create Image Policy",
+  },
+  [Route.imagePoliciesEdit]: {
+    id: "navigation.routeTitle.ImagePolicyEdit",
+    defaultMessage: "Image Policy Details",
+  },
+  [Route.securityCampaigns]: {
+    id: "navigation.routeTitle.SecurityCampaigns",
+    defaultMessage: "Security Campaigns",
+  },
+  [Route.securityCampaignsNew]: {
+    id: "navigation.routeTitle.SecurityCampaignNew",
+    defaultMessage: "Create Security Campaign",
+  },
+  [Route.securityCampaignsEdit]: {
+    id: "navigation.routeTitle.SecurityCampaignEdit",
+    defaultMessage: "Security Campaign Details",
   },
   [Route.login]: {
     id: "navigation.routeTitle.Login",

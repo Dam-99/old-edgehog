@@ -66,6 +66,36 @@ defmodule Edgehog.Campaigns.CampaignMechanism do
           tag_value: :file_download,
           type: Edgehog.Campaigns.CampaignMechanism.FileDownload,
           cast_tag?: true
+        ],
+        public_key_add: [
+          tag: :type,
+          tag_value: :public_key_add,
+          type: Edgehog.Campaigns.CampaignMechanism.PublicKeyAdd,
+          cast_tag?: true
+        ],
+        public_key_unset: [
+          tag: :type,
+          tag_value: :public_key_unset,
+          type: Edgehog.Campaigns.CampaignMechanism.PublicKeyUnset,
+          cast_tag?: true
+        ],
+        image_policy_add: [
+          tag: :type,
+          tag_value: :image_policy_add,
+          type: Edgehog.Campaigns.CampaignMechanism.ImagePolicyAdd,
+          cast_tag?: true
+        ],
+        image_policy_update: [
+          tag: :type,
+          tag_value: :image_policy_update,
+          type: Edgehog.Campaigns.CampaignMechanism.ImagePolicyUpdate,
+          cast_tag?: true
+        ],
+        image_policy_unset: [
+          tag: :type,
+          tag_value: :image_policy_unset,
+          type: Edgehog.Campaigns.CampaignMechanism.ImagePolicyUnset,
+          cast_tag?: true
         ]
       ]
     ]
@@ -84,6 +114,11 @@ defmodule Edgehog.Campaigns.CampaignMechanism do
       :deployment_delete,
       :deployment_upgrade,
       :firmware_upgrade,
-      :file_download
+      :file_download,
+      :public_key_add,
+      :public_key_unset,
+      :image_policy_add,
+      :image_policy_update,
+      :image_policy_unset
     ]
 end

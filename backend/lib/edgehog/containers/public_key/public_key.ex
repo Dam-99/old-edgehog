@@ -24,7 +24,10 @@ defmodule Edgehog.Containers.PublicKey do
     domain: Edgehog.Containers,
     extensions: [AshGraphql.Resource]
 
+  alias Edgehog.Containers.Changes.StartPropertyCampaign
   alias Edgehog.Containers.PublicKey.Changes
+  alias Edgehog.Containers.PublicKey.Validations
+  alias Edgehog.Containers.Validations.NoActiveCampaign
 
   resource do
     description """
@@ -40,7 +43,7 @@ defmodule Edgehog.Containers.PublicKey do
       pubsub EdgehogWeb.Endpoint
 
       subscribe :public_key do
-        actions [:create, :update, :destroy]
+        actions [:create, :update, :delete, :destroy]
       end
     end
 
@@ -58,9 +61,10 @@ defmodule Edgehog.Containers.PublicKey do
       upsert? true
       upsert_identity :unique_fingerprint
       upsert_fields [:label, :pem]
-      upsert_condition expr(is_nil(pem))
+      upsert_condition expr(is_nil(pem) and not in_deletion)
 
       change Changes.ComputeFingerprint
+      change {StartPropertyCampaign, mechanism: :public_key_add}
     end
 
     create :from_device do
@@ -75,7 +79,26 @@ defmodule Edgehog.Containers.PublicKey do
 
     update :update do
       primary? true
+      require_atomic? false
       accept [:label]
+
+      validate attribute_equals(:in_deletion, false),
+        message: "cannot update a public key that is in deletion"
+
+      validate NoActiveCampaign
+    end
+
+    update :delete do
+      description "Marks the public key as in deletion and starts a fleet-wide unset campaign."
+      accept []
+      require_atomic? false
+
+      validate NoActiveCampaign
+      validate Validations.NoReferencingImagePolicies
+
+      change set_attribute(:in_deletion, true)
+
+      change {StartPropertyCampaign, mechanism: :public_key_unset, destroy_if_finished?: true}
     end
   end
 
@@ -98,12 +121,58 @@ defmodule Edgehog.Containers.PublicKey do
       public? true
     end
 
+    attribute :in_deletion, :boolean do
+      description "Whether this public key is currently being removed from devices by an unset campaign."
+      allow_nil? false
+      default false
+      writable? false
+      public? true
+    end
+
     timestamps()
   end
 
   relationships do
     has_many :image_policies, Edgehog.Containers.ImagePolicy do
       public? true
+    end
+
+    has_many :campaigns, Edgehog.Campaigns.Campaign do
+      source_attribute :tenant_id
+      destination_attribute :tenant_id
+
+      filter expr(
+               campaign_mechanism[:type] in [:public_key_add, :public_key_unset] and
+                 fragment(
+                   "?->>'public_key_id' = ?",
+                   campaign_mechanism,
+                   type(parent(id), :string)
+                 )
+             )
+    end
+  end
+
+  calculations do
+    # Ash.Query.Aggregate.default_value(:exists) returns nil, causing AshGraphql
+    # to expose public :exists aggregates as nullable `Boolean`. Wrapping the
+    # aggregate in an expression calculation preserves non-null `Boolean!`.
+    calculate :has_active_campaign, :boolean, expr(active_campaign_exists) do
+      description "Whether an active campaign currently targets this public key."
+      allow_nil? false
+      public? true
+    end
+  end
+
+  aggregates do
+    exists :active_campaign_exists, :campaigns do
+      description "Whether an active campaign currently targets this public key."
+      public? false
+      filter expr(status in [:scheduled, :idle, :in_progress, :pausing, :paused])
+    end
+
+    exists :has_image_policies, :image_policies do
+      description "Whether any image policy references this public key."
+      public? false
     end
   end
 

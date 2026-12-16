@@ -62,6 +62,21 @@ defmodule Edgehog.Campaigns.Campaign do
         read_action :file_download_campaigns
       end
 
+      subscribe :public_key_campaigns do
+        action_types [:create, :update]
+        read_action :public_key_campaigns
+      end
+
+      subscribe :image_policy_campaigns do
+        action_types [:create, :update]
+        read_action :image_policy_campaigns
+      end
+
+      subscribe :security_campaigns do
+        action_types [:create, :update]
+        read_action :security_campaigns
+      end
+
       subscribe :campaign do
         action_types [:update]
         read_action :get_by_id
@@ -113,6 +128,40 @@ defmodule Edgehog.Campaigns.Campaign do
       filter expr(campaign_mechanism[:type] in [:file_download])
     end
 
+    read :public_key_campaigns do
+      multitenancy :allow_global
+      pagination keyset?: true
+      filter expr(campaign_mechanism[:type] in [:public_key_add, :public_key_unset])
+    end
+
+    read :image_policy_campaigns do
+      multitenancy :allow_global
+      pagination keyset?: true
+
+      filter expr(
+               campaign_mechanism[:type] in [
+                 :image_policy_add,
+                 :image_policy_update,
+                 :image_policy_unset
+               ]
+             )
+    end
+
+    read :security_campaigns do
+      multitenancy :allow_global
+      pagination keyset?: true
+
+      filter expr(
+               campaign_mechanism[:type] in [
+                 :public_key_add,
+                 :public_key_unset,
+                 :image_policy_add,
+                 :image_policy_update,
+                 :image_policy_unset
+               ]
+             )
+    end
+
     create :create do
       description "Creates a new campaign."
       primary? true
@@ -122,9 +171,10 @@ defmodule Edgehog.Campaigns.Campaign do
       argument :channel_id, :id do
         description """
         The ID of the channel that will be targeted by the campaign.
+        Optional for fleet-wide public key and image policy campaigns.
         """
 
-        allow_nil? false
+        allow_nil? true
       end
 
       validate Validations.RequireCampaignMechanism, only_when_valid?: true
@@ -132,7 +182,42 @@ defmodule Edgehog.Campaigns.Campaign do
 
       change Changes.ComputeCampaignTargets, only_when_valid?: true
 
-      change manage_relationship(:channel_id, :channel, type: :append)
+      change manage_relationship(:channel_id, :channel, type: :append),
+        where: [present(:channel_id)]
+    end
+
+    create :start_public_key_campaign do
+      accept []
+
+      argument :mechanism_type, :atom do
+        allow_nil? false
+        constraints one_of: [:public_key_add, :public_key_unset]
+      end
+
+      argument :public_key, :struct do
+        allow_nil? false
+        constraints instance_of: Edgehog.Containers.PublicKey
+      end
+
+      change Changes.BuildPropertyCampaign, only_when_valid?: true
+      change Changes.ComputeCampaignTargets, only_when_valid?: true
+    end
+
+    create :start_image_policy_campaign do
+      accept []
+
+      argument :mechanism_type, :atom do
+        allow_nil? false
+        constraints one_of: [:image_policy_add, :image_policy_update, :image_policy_unset]
+      end
+
+      argument :image_policy, :struct do
+        allow_nil? false
+        constraints instance_of: Edgehog.Containers.ImagePolicy
+      end
+
+      change Changes.BuildPropertyCampaign, only_when_valid?: true
+      change Changes.ComputeCampaignTargets, only_when_valid?: true
     end
 
     update :update do
@@ -160,6 +245,8 @@ defmodule Edgehog.Campaigns.Campaign do
       argument :destination, :string
 
       argument :configs, {:array, Edgehog.Containers.Types.DeploymentConfig}
+      argument :public_key_id, :uuid
+      argument :image_policy_id, :uuid
 
       require_atomic? false
 
@@ -281,7 +368,7 @@ defmodule Edgehog.Campaigns.Campaign do
     belongs_to :channel, Channel do
       description "The channel associated with the campaign."
       public? true
-      allow_nil? false
+      allow_nil? true
       attribute_public? false
       attribute_type :id
     end
@@ -338,7 +425,6 @@ defmodule Edgehog.Campaigns.Campaign do
       reference :channel,
         index?: true,
         on_delete: :nothing,
-        match_type: :full,
         match_with: [tenant_id: :tenant_id]
     end
   end

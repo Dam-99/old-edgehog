@@ -283,6 +283,23 @@ defmodule Edgehog.Capabilities do
         minor: 1
       }
     ],
+    image_policies: [
+      %Astarte.InterfaceID{
+        name: "io.edgehog.devicemanager.apps.ImagePolicy",
+        major: 0,
+        minor: 1
+      },
+      %Astarte.InterfaceID{
+        name: "io.edgehog.devicemanager.apps.AvailableImagePolicies",
+        major: 0,
+        minor: 1
+      },
+      %Astarte.InterfaceID{
+        name: "io.edgehog.devicemanager.apps.ImagePolicyEvent",
+        major: 0,
+        minor: 1
+      }
+    ],
     led_behaviors: [
       %Astarte.InterfaceID{
         name: "io.edgehog.devicemanager.LedBehavior",
@@ -300,6 +317,23 @@ defmodule Edgehog.Capabilities do
     operating_system: [
       %Astarte.InterfaceID{
         name: "io.edgehog.devicemanager.OSInfo",
+        major: 0,
+        minor: 1
+      }
+    ],
+    public_keys: [
+      %Astarte.InterfaceID{
+        name: "io.edgehog.devicemanager.PublicKey",
+        major: 0,
+        minor: 1
+      },
+      %Astarte.InterfaceID{
+        name: "io.edgehog.devicemanager.apps.AvailablePublicKeys",
+        major: 0,
+        minor: 1
+      },
+      %Astarte.InterfaceID{
+        name: "io.edgehog.devicemanager.apps.PublicKeyEvent",
         major: 0,
         minor: 1
       }

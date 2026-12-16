@@ -222,6 +222,17 @@ defmodule Edgehog.Campaigns.Channel do
 
       calculation Calculations.DownloadCapableDevices
     end
+
+    calculate :target_devices, {:array, :struct} do
+      description """
+      The deduplicated devices belonging to the target groups of this channel.
+      """
+
+      constraints items: [instance_of: Device]
+      allow_nil? false
+
+      calculation Calculations.TargetDevices
+    end
   end
 
   identities do

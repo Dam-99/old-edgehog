@@ -222,6 +222,25 @@ const messages = defineMessages({
     defaultMessage:
       "Must be a valid domain name, IPv4 address, or [IPv6 address].",
   },
+  publicKeyPemFormat: {
+    id: "forms.validation.publicKeyPem.format",
+    defaultMessage:
+      "Must be a valid PEM-encoded X.509 certificate (-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----).",
+  },
+  imagePolicyRepositoryFormat: {
+    id: "forms.validation.imagePolicyRepository.format",
+    defaultMessage:
+      "Must be a valid container registry or repository scope (e.g. docker.io, quay.io/my-org, registry.example.com:5000/team/app).",
+  },
+  imagePolicyPublicKeyRequired: {
+    id: "forms.validation.imagePolicyPublicKey.required",
+    defaultMessage:
+      "A public key is required when the policy type is Signed by.",
+  },
+  securityCampaignResourceRequired: {
+    id: "forms.validation.securityCampaignResource.required",
+    defaultMessage: "Please select a target resource.",
+  },
 });
 
 /* ----------------------------- Constants ----------------------------- */
@@ -690,6 +709,210 @@ const secretSchema = z.object({
 });
 
 type SecretFormData = z.infer<typeof secretSchema>;
+
+const PATH_SEGMENT_REGEX = /^[a-z0-9]+(?:(?:[._]|__|[-]+)[a-z0-9]+)*$/;
+const ALL_NUMERIC_HOST_REGEX = /^\d+(?:\.\d+)*$/;
+const PORT_REGEX = /^[1-9]\d{0,4}$/;
+
+const isValidPortString = (portStr: string): boolean => {
+  if (!PORT_REGEX.test(portStr)) return false;
+  const port = Number(portStr);
+  return port >= 1 && port <= 65535;
+};
+
+const isValidRepositoryHostAndPort = (hostPart: string): boolean => {
+  if (!hostPart) return false;
+
+  if (hostPart.startsWith("[")) {
+    const closeIdx = hostPart.indexOf("]");
+    if (closeIdx === -1) return false;
+    const ipv6 = hostPart.slice(1, closeIdx);
+    const rest = hostPart.slice(closeIdx + 1);
+    if (!isValidIPv6(ipv6)) return false;
+    if (rest === "") return true;
+    if (rest.startsWith(":")) return isValidPortString(rest.slice(1));
+    return false;
+  }
+
+  const colonParts = hostPart.split(":");
+  if (colonParts.length > 2) return false;
+
+  const [host, port] = colonParts;
+  if (!host) return false;
+  if (port !== undefined && !isValidPortString(port)) return false;
+
+  if (ALL_NUMERIC_HOST_REGEX.test(host)) {
+    return isValidIPv4(host);
+  }
+
+  return isValidDomain(host);
+};
+
+const isValidImagePolicyRepository = (repository: string): boolean => {
+  if (!repository) return false;
+  const [hostPart, ...pathSegments] = repository.split("/");
+  if (!isValidRepositoryHostAndPort(hostPart)) return false;
+  return pathSegments.every((seg) => PATH_SEGMENT_REGEX.test(seg));
+};
+
+const isValidPublicKeyPem = (pem: string): boolean => {
+  const trimmed = pem.trim();
+  const begin = "-----BEGIN CERTIFICATE-----";
+  const end = "-----END CERTIFICATE-----";
+  if (!trimmed.startsWith(begin) || !trimmed.endsWith(end)) return false;
+  const body = trimmed.slice(begin.length, -end.length).replace(/\s+/g, "");
+  return body.length > 0 && /^[A-Za-z0-9+/=]+$/.test(body);
+};
+
+const publicKeyCreateSchema = z.object({
+  label: z.string().trim(),
+  pem: z
+    .string()
+    .trim()
+    .min(1, messages.required.id)
+    .refine((val) => isValidPublicKeyPem(val), {
+      message: messages.publicKeyPemFormat.id,
+    }),
+});
+type PublicKeyCreateFormData = z.infer<typeof publicKeyCreateSchema>;
+
+const publicKeyUpdateSchema = z.object({
+  label: z.string().trim(),
+});
+type PublicKeyUpdateFormData = z.infer<typeof publicKeyUpdateSchema>;
+
+const imagePolicyTypeSchema = z.enum(["REJECT", "SIGNED_BY"]);
+type ImagePolicyTypeValue = z.infer<typeof imagePolicyTypeSchema>;
+
+const imagePolicyCreateSchema = z
+  .object({
+    repository: z
+      .string()
+      .trim()
+      .min(1, messages.required.id)
+      .refine((val) => isValidImagePolicyRepository(val), {
+        message: messages.imagePolicyRepositoryFormat.id,
+      }),
+    type: imagePolicyTypeSchema,
+    publicKeyId: z.string().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === "SIGNED_BY" && !data.publicKeyId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["publicKeyId"],
+        message: messages.imagePolicyPublicKeyRequired.id,
+      });
+    }
+  });
+type ImagePolicyCreateFormData = z.infer<typeof imagePolicyCreateSchema>;
+
+const imagePolicyUpdateSchema = z
+  .object({
+    type: imagePolicyTypeSchema,
+    publicKeyId: z.string().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === "SIGNED_BY" && !data.publicKeyId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["publicKeyId"],
+        message: messages.imagePolicyPublicKeyRequired.id,
+      });
+    }
+  });
+type ImagePolicyUpdateFormData = z.infer<typeof imagePolicyUpdateSchema>;
+
+const securityCampaignOperationTypeSchema = z.enum([
+  "PUBLIC_KEY_ADD",
+  "PUBLIC_KEY_UNSET",
+  "IMAGE_POLICY_ADD",
+  "IMAGE_POLICY_UPDATE",
+  "IMAGE_POLICY_UNSET",
+]);
+type SecurityCampaignOperationType = z.infer<
+  typeof securityCampaignOperationTypeSchema
+>;
+
+const securityCampaignCreateSchema = z
+  .object({
+    name: z.string().trim().min(1, messages.required.id),
+    operationType: securityCampaignOperationTypeSchema,
+    publicKeyId: z.string().nullable().optional(),
+    imagePolicyId: z.string().nullable().optional(),
+    channelId: z.string().nullable().optional(),
+    maxFailurePercentage: z.coerce
+      .number({ message: messages.number.id })
+      .min(
+        0,
+        JSON.stringify({
+          messageId: messages.numberMin.id,
+          values: { min: 0 },
+        }),
+      )
+      .max(
+        100,
+        JSON.stringify({
+          messageId: messages.numberMax.id,
+          values: { max: 100 },
+        }),
+      ),
+    maxInProgressOperations: z.coerce
+      .number({ message: messages.number.id })
+      .int(messages.numberInt.id)
+      .min(
+        1,
+        JSON.stringify({
+          messageId: messages.numberMin.id,
+          values: { min: 1 },
+        }),
+      ),
+    requestRetries: z.coerce
+      .number({ message: messages.number.id })
+      .int(messages.numberInt.id)
+      .min(
+        0,
+        JSON.stringify({
+          messageId: messages.numberMin.id,
+          values: { min: 0 },
+        }),
+      ),
+    requestTimeoutSeconds: z.coerce
+      .number({ message: messages.number.id })
+      .int(messages.numberInt.id)
+      .min(
+        30,
+        JSON.stringify({
+          messageId: messages.numberMin.id,
+          values: { min: 30 },
+        }),
+      ),
+    scheduledAtTimestamp: z.date().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const isPublicKeyOp =
+      data.operationType === "PUBLIC_KEY_ADD" ||
+      data.operationType === "PUBLIC_KEY_UNSET";
+
+    if (isPublicKeyOp && !data.publicKeyId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["publicKeyId"],
+        message: messages.securityCampaignResourceRequired.id,
+      });
+    }
+
+    if (!isPublicKeyOp && !data.imagePolicyId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["imagePolicyId"],
+        message: messages.securityCampaignResourceRequired.id,
+      });
+    }
+  });
+type SecurityCampaignCreateFormData = z.infer<
+  typeof securityCampaignCreateSchema
+>;
 
 const hardwareTypeSchema = z.object({
   name: z.string().min(1),
@@ -1790,6 +2013,13 @@ export type {
   FileSourceType,
   ManualFileUploadRequestData,
   AllowedRegistryFormData,
+  PublicKeyCreateFormData,
+  PublicKeyUpdateFormData,
+  ImagePolicyTypeValue,
+  ImagePolicyCreateFormData,
+  ImagePolicyUpdateFormData,
+  SecurityCampaignOperationType,
+  SecurityCampaignCreateFormData,
 };
 
 export {
@@ -1803,6 +2033,13 @@ export {
   allowedRegistrySchema,
   isValidRegistryHost,
   secretSchema,
+  isValidImagePolicyRepository,
+  isValidPublicKeyPem,
+  publicKeyCreateSchema,
+  publicKeyUpdateSchema,
+  imagePolicyCreateSchema,
+  imagePolicyUpdateSchema,
+  securityCampaignCreateSchema,
   updateChannelSchema,
   targetGroupExtended,
   hardwareTypeSchema,

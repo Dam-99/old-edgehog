@@ -4,6 +4,216 @@ schema {
   query: RootQueryType
 }
 
+input CampaignCampaignMechanismImagePolicyUnsetInput {
+  imagePolicyId: ID
+
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float
+
+  "The maximum number of in-progress image policy unset operations."
+  maxInProgressOperations: Int
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int
+}
+
+"An object representing the properties of an Image Policy Unset campaign mechanism."
+type ImagePolicyUnset {
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float!
+
+  "The maximum number of in-progress image policy unset operations."
+  maxInProgressOperations: Int!
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int!
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int!
+
+  imagePolicyId: ID
+
+  "The image policy to unset from target devices."
+  imagePolicy: ImagePolicy
+}
+
+input CampaignCampaignMechanismImagePolicyUpdateInput {
+  imagePolicyId: ID
+
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float
+
+  "The maximum number of in-progress image policy update operations."
+  maxInProgressOperations: Int
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int
+}
+
+"An object representing the properties of an Image Policy Update campaign mechanism."
+type ImagePolicyUpdate {
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float!
+
+  "The maximum number of in-progress image policy update operations."
+  maxInProgressOperations: Int!
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int!
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int!
+
+  imagePolicyId: ID
+
+  "The image policy to update on target devices."
+  imagePolicy: ImagePolicy
+}
+
+input CampaignCampaignMechanismImagePolicyAddInput {
+  imagePolicyId: ID
+
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float
+
+  "The maximum number of in-progress image policy provisioning operations."
+  maxInProgressOperations: Int
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int
+}
+
+"An object representing the properties of an Image Policy Add campaign mechanism."
+type ImagePolicyAdd {
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float!
+
+  "The maximum number of in-progress image policy provisioning operations."
+  maxInProgressOperations: Int!
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int!
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int!
+
+  imagePolicyId: ID
+
+  "The image policy to provision on target devices."
+  imagePolicy: ImagePolicy
+}
+
+input CampaignCampaignMechanismPublicKeyUnsetInput {
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float
+
+  "The maximum number of in-progress public key unset operations."
+  maxInProgressOperations: Int
+
+  publicKeyId: ID
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int
+}
+
+"An object representing the properties of a Public Key Unset campaign mechanism."
+type PublicKeyUnset {
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float!
+
+  "The maximum number of in-progress public key unset operations."
+  maxInProgressOperations: Int!
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int!
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int!
+
+  publicKeyId: ID
+
+  "The public key to unset from target devices."
+  publicKey: PublicKey
+}
+
+input CampaignCampaignMechanismPublicKeyAddInput {
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float
+
+  "The maximum number of in-progress public key provisioning operations."
+  maxInProgressOperations: Int
+
+  publicKeyId: ID
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int
+}
+
+"An object representing the properties of a Public Key Add campaign mechanism."
+type PublicKeyAdd {
+  """
+  The maximum percentage of failures allowed over the number of total targets.
+  If the failures exceed this threshold, the Campaign terminates with a failure.
+  """
+  maxFailurePercentage: Float!
+
+  "The maximum number of in-progress public key provisioning operations."
+  maxInProgressOperations: Int!
+
+  "The number of retry attempts before giving up on a target that does not acknowledge."
+  requestRetries: Int!
+
+  "The timeout (in seconds) before considering a pending request lost and retrying."
+  requestTimeoutSeconds: Int!
+
+  publicKeyId: ID
+
+  "The public key to provision on target devices."
+  publicKey: PublicKey
+}
+
 input CampaignCampaignMechanismFileDownloadInput {
   """
   Optional compression type for the file (e.g., "tar.gz").
@@ -758,6 +968,11 @@ input CampaignMechanismInput {
   deploymentUpgrade: CampaignCampaignMechanismDeploymentUpgradeInput
   fileDownload: CampaignCampaignMechanismFileDownloadInput
   firmwareUpgrade: CampaignCampaignMechanismFirmwareUpgradeInput
+  imagePolicyAdd: CampaignCampaignMechanismImagePolicyAddInput
+  imagePolicyUnset: CampaignCampaignMechanismImagePolicyUnsetInput
+  imagePolicyUpdate: CampaignCampaignMechanismImagePolicyUpdateInput
+  publicKeyAdd: CampaignCampaignMechanismPublicKeyAddInput
+  publicKeyUnset: CampaignCampaignMechanismPublicKeyUnsetInput
 }
 
 union CampaignMechanism =
@@ -768,6 +983,11 @@ union CampaignMechanism =
   | DeploymentUpgrade
   | FileDownload
   | FirmwareUpgrade
+  | ImagePolicyAdd
+  | ImagePolicyUnset
+  | ImagePolicyUpdate
+  | PublicKeyAdd
+  | PublicKeyUnset
 
 union DeploymentResourceEvent =
   | ContainerDeploymentEvent
@@ -1073,6 +1293,9 @@ enum DeviceCapability {
   "The device provides information about its hardware."
   HARDWARE_INFO
 
+  "The device supports container image signature verification policies."
+  IMAGE_POLICIES
+
   "The device can be asked to blink its LED in a specific pattern."
   LED_BEHAVIORS
 
@@ -1081,6 +1304,9 @@ enum DeviceCapability {
 
   "The device provides information about its operating system."
   OPERATING_SYSTEM
+
+  "The device supports storing public keys for container image verification."
+  PUBLIC_KEYS
 
   "The device supports remote terminal sessions."
   REMOTE_TERMINAL
@@ -2551,7 +2777,7 @@ type image_policy_result {
 
 "The result of the :delete_image_policy mutation"
 type DeleteImagePolicyResult {
-  "The record that was successfully deleted"
+  "The successful result of the mutation"
   result: ImagePolicy
 
   "Any errors generated, if the mutation failed"
@@ -2598,6 +2824,8 @@ enum ImagePolicySortField {
   REPOSITORY
   REGISTRY_ID
   TYPE
+  IN_DELETION
+  HAS_ACTIVE_CAMPAIGN
 }
 
 ":image_policy connection"
@@ -2619,6 +2847,32 @@ type ImagePolicyEdge {
 
   ":image_policy node"
   node: ImagePolicy!
+}
+
+input ImagePolicyFilterHasActiveCampaign {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean!]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
+}
+
+input ImagePolicyFilterInDeletion {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean!]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
 }
 
 input ImagePolicyFilterType {
@@ -2701,8 +2955,14 @@ input ImagePolicyFilterInput {
   "The verification policy requirement applied to images matching this repository."
   type: ImagePolicyFilterType
 
+  "Whether this image policy is currently being removed from devices by an unset campaign."
+  inDeletion: ImagePolicyFilterInDeletion
+
   "The trusted public key used when policy type is signed_by."
   publicKey: PublicKeyFilterInput
+
+  "Whether an active campaign currently targets this image policy."
+  hasActiveCampaign: ImagePolicyFilterHasActiveCampaign
 }
 
 input ImagePolicySortInput {
@@ -2727,8 +2987,14 @@ type ImagePolicy implements Node {
   "The verification policy requirement applied to images matching this repository."
   type: ImagePolicyType!
 
+  "Whether this image policy is currently being removed from devices by an unset campaign."
+  inDeletion: Boolean!
+
   "The trusted public key used when policy type is signed_by."
   publicKey: PublicKey
+
+  "Whether an active campaign currently targets this image policy."
+  hasActiveCampaign: Boolean!
 }
 
 type public_key_result {
@@ -2739,7 +3005,7 @@ type public_key_result {
 
 "The result of the :delete_public_key mutation"
 type DeletePublicKeyResult {
-  "The record that was successfully deleted"
+  "The successful result of the mutation"
   result: PublicKey
 
   "Any errors generated, if the mutation failed"
@@ -2782,6 +3048,8 @@ enum PublicKeySortField {
   LABEL
   PEM
   FINGERPRINT
+  IN_DELETION
+  HAS_ACTIVE_CAMPAIGN
 }
 
 ":public_key connection"
@@ -2803,6 +3071,32 @@ type PublicKeyEdge {
 
   ":public_key node"
   node: PublicKey!
+}
+
+input PublicKeyFilterHasActiveCampaign {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean!]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
+}
+
+input PublicKeyFilterInDeletion {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean!]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
 }
 
 input PublicKeyFilterFingerprint {
@@ -2890,7 +3184,13 @@ input PublicKeyFilterInput {
   "The certificate fingerprint used to identify this key on devices."
   fingerprint: PublicKeyFilterFingerprint
 
+  "Whether this public key is currently being removed from devices by an unset campaign."
+  inDeletion: PublicKeyFilterInDeletion
+
   imagePolicies: ImagePolicyFilterInput
+
+  "Whether an active campaign currently targets this public key."
+  hasActiveCampaign: PublicKeyFilterHasActiveCampaign
 }
 
 input PublicKeySortInput {
@@ -2914,6 +3214,9 @@ type PublicKey implements Node {
   "The certificate fingerprint used to identify this key on devices."
   fingerprint: String!
 
+  "Whether this public key is currently being removed from devices by an unset campaign."
+  inDeletion: Boolean!
+
   imagePolicies(
     "How to sort the records in the response"
     sort: [ImagePolicySortInput]
@@ -2933,6 +3236,9 @@ type PublicKey implements Node {
     "The number of records to return to the end. Maximum 250"
     last: Int
   ): ImagePolicyConnection!
+
+  "Whether an active campaign currently targets this public key."
+  hasActiveCampaign: Boolean!
 }
 
 "The result of the :delete_allowed_registry mutation"
@@ -12644,6 +12950,21 @@ type campaign_result {
   updated: Campaign
 }
 
+type security_campaigns_result {
+  created: Campaign
+  updated: Campaign
+}
+
+type image_policy_campaigns_result {
+  created: Campaign
+  updated: Campaign
+}
+
+type public_key_campaigns_result {
+  created: Campaign
+  updated: Campaign
+}
+
 type file_download_campaigns_result {
   created: Campaign
   updated: Campaign
@@ -12719,6 +13040,10 @@ input UpdateCampaignInput {
   destination: String
 
   configs: [DeploymentConfigSpecInput!]
+
+  publicKeyId: ID
+
+  imagePolicyId: ID
 }
 
 "The result of the :resume_campaign mutation"
@@ -12757,8 +13082,11 @@ input CreateCampaignInput {
   "The timestamp at which the campaign is scheduled to start. Defaults to the current timestamp if not provided."
   scheduledAtTimestamp: DateTime
 
-  "The ID of the channel that will be targeted by the campaign."
-  channelId: ID!
+  """
+  The ID of the channel that will be targeted by the campaign.
+  Optional for fleet-wide public key and image policy campaigns.
+  """
+  channelId: ID
 }
 
 enum CampaignSortField {
@@ -12995,7 +13323,7 @@ type Campaign implements Node {
   scheduledAtTimestamp: DateTime
 
   "The channel associated with the campaign."
-  channel: Channel!
+  channel: Channel
 
   "The campaign targets belonging to the campaign."
   campaignTargets(
@@ -13082,6 +13410,69 @@ type RootQueryType {
 
   "Returns all file download campaigns."
   fileDownloadCampaigns(
+    "How to sort the records in the response"
+    sort: [CampaignSortInput]
+
+    "A filter to limit the results"
+    filter: CampaignFilterInput
+
+    "The number of records to return from the beginning. Maximum 250"
+    first: Int
+
+    "Show records before the specified keyset."
+    before: String
+
+    "Show records after the specified keyset."
+    after: String
+
+    "The number of records to return to the end. Maximum 250"
+    last: Int
+  ): CampaignConnection
+
+  "Returns all public key campaigns."
+  publicKeyCampaigns(
+    "How to sort the records in the response"
+    sort: [CampaignSortInput]
+
+    "A filter to limit the results"
+    filter: CampaignFilterInput
+
+    "The number of records to return from the beginning. Maximum 250"
+    first: Int
+
+    "Show records before the specified keyset."
+    before: String
+
+    "Show records after the specified keyset."
+    after: String
+
+    "The number of records to return to the end. Maximum 250"
+    last: Int
+  ): CampaignConnection
+
+  "Returns all image policy campaigns."
+  imagePolicyCampaigns(
+    "How to sort the records in the response"
+    sort: [CampaignSortInput]
+
+    "A filter to limit the results"
+    filter: CampaignFilterInput
+
+    "The number of records to return from the beginning. Maximum 250"
+    first: Int
+
+    "Show records before the specified keyset."
+    before: String
+
+    "Show records after the specified keyset."
+    after: String
+
+    "The number of records to return to the end. Maximum 250"
+    last: Int
+  ): CampaignConnection
+
+  "Returns all public key and image policy security campaigns."
+  securityCampaigns(
     "How to sort the records in the response"
     sort: [CampaignSortInput]
 
@@ -13837,7 +14228,7 @@ type RootMutationType {
   "Updates an existing public key."
   updatePublicKey(id: ID!, input: UpdatePublicKeyInput): UpdatePublicKeyResult
 
-  "Deletes a public key."
+  "Marks a public key for deletion and starts a fleet-wide unset campaign."
   deletePublicKey(id: ID!): DeletePublicKeyResult
 
   "Creates a new container image verification policy."
@@ -13849,7 +14240,7 @@ type RootMutationType {
     input: UpdateImagePolicyInput
   ): UpdateImagePolicyResult
 
-  "Deletes an image policy."
+  "Marks an image policy for deletion and starts a fleet-wide unset campaign."
   deleteImagePolicy(id: ID!): DeleteImagePolicyResult
 
   "Creates a new secret."
@@ -13920,6 +14311,21 @@ type RootSubscriptionType {
     "A filter to limit the results"
     filter: CampaignFilterInput
   ): file_download_campaigns_result
+
+  publicKeyCampaigns(
+    "A filter to limit the results"
+    filter: CampaignFilterInput
+  ): public_key_campaigns_result
+
+  imagePolicyCampaigns(
+    "A filter to limit the results"
+    filter: CampaignFilterInput
+  ): image_policy_campaigns_result
+
+  securityCampaigns(
+    "A filter to limit the results"
+    filter: CampaignFilterInput
+  ): security_campaigns_result
 
   campaign(
     "A filter to limit the results"

@@ -563,5 +563,44 @@ defmodule Edgehog.CapabilitiesTest do
         refute :container_management in Capabilities.from_introspection(incomplete_introspection)
       end
     end
+
+    test "contains :public_keys only when all public key interfaces are present" do
+      device_introspection = %{
+        "io.edgehog.devicemanager.PublicKey" => %InterfaceVersion{major: 0, minor: 1},
+        "io.edgehog.devicemanager.apps.AvailablePublicKeys" => %InterfaceVersion{
+          major: 0,
+          minor: 1
+        },
+        "io.edgehog.devicemanager.apps.PublicKeyEvent" => %InterfaceVersion{major: 0, minor: 1}
+      }
+
+      assert :public_keys in Capabilities.from_introspection(device_introspection)
+
+      for iface <- Map.keys(device_introspection) do
+        incomplete = Map.delete(device_introspection, iface)
+        refute :public_keys in Capabilities.from_introspection(incomplete)
+      end
+    end
+
+    test "contains :image_policies only when all image policy interfaces are present" do
+      device_introspection = %{
+        "io.edgehog.devicemanager.apps.ImagePolicy" => %InterfaceVersion{major: 0, minor: 1},
+        "io.edgehog.devicemanager.apps.AvailableImagePolicies" => %InterfaceVersion{
+          major: 0,
+          minor: 1
+        },
+        "io.edgehog.devicemanager.apps.ImagePolicyEvent" => %InterfaceVersion{
+          major: 0,
+          minor: 1
+        }
+      }
+
+      assert :image_policies in Capabilities.from_introspection(device_introspection)
+
+      for iface <- Map.keys(device_introspection) do
+        incomplete = Map.delete(device_introspection, iface)
+        refute :image_policies in Capabilities.from_introspection(incomplete)
+      end
+    end
   end
 end

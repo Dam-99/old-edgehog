@@ -31,6 +31,8 @@ defmodule Edgehog.Campaigns.Campaign.Validations.ValidateOperationTypeRequiremen
   """
   use Ash.Resource.Validation
 
+  alias Edgehog.Containers
+  alias Edgehog.Containers.PublicKey
   alias Edgehog.Containers.Release
 
   @impl Ash.Resource.Validation
@@ -38,26 +40,53 @@ defmodule Edgehog.Campaigns.Campaign.Validations.ValidateOperationTypeRequiremen
     %{type: campaign_type, value: campaign_mechanism} =
       Ash.Changeset.get_attribute(changeset, :campaign_mechanism)
 
-    case campaign_type do
-      :deployment_upgrade ->
-        validate_upgrade_requirements(campaign_mechanism, context)
+    with :ok <- validate_channel_requirement(changeset, campaign_type) do
+      case campaign_type do
+        :deployment_upgrade ->
+          validate_upgrade_requirements(campaign_mechanism, context)
 
-      :firmware_upgrade ->
-        validate_base_image_requirement(campaign_mechanism, context)
+        :firmware_upgrade ->
+          validate_base_image_requirement(campaign_mechanism, context)
 
-      :file_download ->
-        validate_file_requirement(campaign_mechanism, context)
+        :file_download ->
+          validate_file_requirement(campaign_mechanism, context)
 
-      action_type
-      when action_type in [
-             :deployment_deploy,
-             :deployment_start,
-             :deployment_stop,
-             :deployment_delete
-           ] ->
-        validate_release_requirement(campaign_mechanism, context)
+        action_type
+        when action_type in [
+               :deployment_deploy,
+               :deployment_start,
+               :deployment_stop,
+               :deployment_delete
+             ] ->
+          validate_release_requirement(campaign_mechanism, context)
+
+        action_type when action_type in [:public_key_add, :public_key_unset] ->
+          validate_public_key_requirement(action_type, campaign_mechanism, context)
+
+        action_type
+        when action_type in [:image_policy_add, :image_policy_update, :image_policy_unset] ->
+          validate_image_policy_requirement(campaign_mechanism, context)
+      end
     end
   end
+
+  defp validate_channel_requirement(changeset, campaign_type)
+       when campaign_type in [
+              :deployment_deploy,
+              :deployment_start,
+              :deployment_stop,
+              :deployment_delete,
+              :deployment_upgrade,
+              :firmware_upgrade,
+              :file_download
+            ] do
+    case Ash.Changeset.get_argument(changeset, :channel_id) do
+      nil -> {:error, field: :channel_id, message: "is required"}
+      _channel_id -> :ok
+    end
+  end
+
+  defp validate_channel_requirement(_changeset, _campaign_type), do: :ok
 
   @impl Ash.Resource.Validation
   def batch_callbacks?(_changeset, _opts, _context), do: false
@@ -139,6 +168,40 @@ defmodule Edgehog.Campaigns.Campaign.Validations.ValidateOperationTypeRequiremen
         {:error, field: :file_id, message: "is required for file download operations"}
 
       _file_id ->
+        :ok
+    end
+  end
+
+  defp validate_public_key_requirement(action_type, campaign_mechanism, %{tenant: tenant}) do
+    case Map.get(campaign_mechanism, :public_key_id) do
+      nil ->
+        {:error, field: :public_key_id, message: "is required for public key operations"}
+
+      public_key_id when action_type == :public_key_add ->
+        case Containers.fetch_public_key(public_key_id, tenant: tenant) do
+          {:ok, %PublicKey{pem: nil}} ->
+            {:error,
+             field: :public_key_id,
+             message: "cannot provision a public key without PEM certificate data"}
+
+          {:ok, %PublicKey{}} ->
+            :ok
+
+          {:error, _reason} ->
+            {:error, field: :public_key_id, message: "could not be found"}
+        end
+
+      _public_key_id ->
+        :ok
+    end
+  end
+
+  defp validate_image_policy_requirement(campaign_mechanism, _context) do
+    case Map.get(campaign_mechanism, :image_policy_id) do
+      nil ->
+        {:error, field: :image_policy_id, message: "is required for image policy operations"}
+
+      _image_policy_id ->
         :ok
     end
   end

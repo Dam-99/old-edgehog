@@ -63,6 +63,24 @@ defmodule Edgehog.Campaigns do
         relay? true
       end
 
+      list Campaign, :public_key_campaigns, :public_key_campaigns do
+        description "Returns all public key campaigns."
+        paginate_with :keyset
+        relay? true
+      end
+
+      list Campaign, :image_policy_campaigns, :image_policy_campaigns do
+        description "Returns all image policy campaigns."
+        paginate_with :keyset
+        relay? true
+      end
+
+      list Campaign, :security_campaigns, :security_campaigns do
+        description "Returns all public key and image policy security campaigns."
+        paginate_with :keyset
+        relay? true
+      end
+
       list Campaign, :campaigns, :read do
         description "Returns all available campaigns."
         paginate_with :keyset
@@ -116,7 +134,12 @@ defmodule Edgehog.Campaigns do
                                     ]
                                   ],
                                   firmware_upgrade: [base_image_id: :base_image],
-                                  file_download: [file_id: :file]
+                                  file_download: [file_id: :file],
+                                  public_key_add: [public_key_id: :public_key],
+                                  public_key_unset: [public_key_id: :public_key],
+                                  image_policy_add: [image_policy_id: :image_policy],
+                                  image_policy_update: [image_policy_id: :image_policy],
+                                  image_policy_unset: [image_policy_id: :image_policy]
                                 ]
                               ]
       end
@@ -146,7 +169,9 @@ defmodule Edgehog.Campaigns do
                                     network_id: :network
                                   ]
                                 ],
-                                file_id: :file
+                                file_id: :file,
+                                public_key_id: :public_key,
+                                image_policy_id: :image_policy
                               ]
       end
 
@@ -176,6 +201,14 @@ defmodule Edgehog.Campaigns do
       define :mark_campaign_scheduled, action: :mark_as_scheduled
       define :pause_campaign, action: :pause
       define :resume_campaign, action: :resume
+
+      define :start_public_key_campaign,
+        action: :start_public_key_campaign,
+        args: [:mechanism_type, :public_key]
+
+      define :start_image_policy_campaign,
+        action: :start_image_policy_campaign,
+        args: [:mechanism_type, :image_policy]
     end
 
     resource CampaignTarget do

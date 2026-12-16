@@ -28,6 +28,7 @@ import FleetSidebarGroup from "@/components/layout/sidebar/groups/fleet-sidebar-
 import FilesSidebarGroup from "@/components/layout/sidebar/groups/files-sidebar-group/FilesSidebarGroup";
 import OtaSidebarGroup from "@/components/layout/sidebar/groups/ota-sidebar-group/OtaSidebarGroup";
 import AppsSidebarGroup from "@/components/layout/sidebar/groups/apps-sidebar-group/AppsSidebarGroup";
+import SecuritySidebarGroup from "@/components/layout/sidebar/groups/security-sidebar-group/SecuritySidebarGroup";
 import SidebarFooter from "@/components/layout/sidebar/sidebar-footer/SidebarFooter";
 
 type SidebarProps = {
@@ -82,6 +83,7 @@ const Sidebar = ({
         <FilesSidebarGroup collapsed={isDesktopCollapsed} />
         <OtaSidebarGroup collapsed={isDesktopCollapsed} />
         <AppsSidebarGroup collapsed={isDesktopCollapsed} />
+        <SecuritySidebarGroup collapsed={isDesktopCollapsed} />
       </nav>
       <SidebarFooter
         appName={appName}
