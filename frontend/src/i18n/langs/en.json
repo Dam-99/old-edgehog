@@ -236,6 +236,9 @@
   "components.apps.containers.container-details.ContainerDetails.noNetworks": {
     "defaultMessage": "No networks assigned."
   },
+  "components.apps.containers.container-details.ContainerDetails.noSecrets": {
+    "defaultMessage": "No secrets configured."
+  },
   "components.apps.containers.container-details.ContainerDetails.noVolumes": {
     "defaultMessage": "No volumes assigned."
   },
@@ -277,6 +280,15 @@
   },
   "components.apps.containers.container-details.ContainerDetails.runtimeSection": {
     "defaultMessage": "Runtime & Environment"
+  },
+  "components.apps.containers.container-details.ContainerDetails.secretNameLabel": {
+    "defaultMessage": "Secret"
+  },
+  "components.apps.containers.container-details.ContainerDetails.secretPermissionsLabel": {
+    "defaultMessage": "Permissions"
+  },
+  "components.apps.containers.container-details.ContainerDetails.secretTargetLabel": {
+    "defaultMessage": "Target File"
   },
   "components.apps.containers.container-details.ContainerDetails.secretsLabel": {
     "defaultMessage": "Secrets"
@@ -742,6 +754,9 @@
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.runtime": {
     "defaultMessage": "Runtime"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.secrets": {
+    "defaultMessage": "Secrets"
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.unnamed": {
     "defaultMessage": "Unnamed"

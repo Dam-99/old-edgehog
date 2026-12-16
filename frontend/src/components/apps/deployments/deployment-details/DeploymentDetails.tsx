@@ -35,6 +35,7 @@ import type { DeploymentDetails_deviceRequestDeployments$key } from "@/api/__gen
 import type { DeploymentDetails_events$key } from "@/api/__generated__/DeploymentDetails_events.graphql";
 import type { DeploymentDetails_fileBinds$key } from "@/api/__generated__/DeploymentDetails_fileBinds.graphql";
 import type { DeploymentDetails_envFiles$key } from "@/api/__generated__/DeploymentDetails_envFiles.graphql";
+import type { DeploymentDetails_secretRefDeployments$key } from "@/api/__generated__/DeploymentDetails_secretRefDeployments.graphql";
 import type { DeploymentDetails_networkDeployments$key } from "@/api/__generated__/DeploymentDetails_networkDeployments.graphql";
 import type { DeploymentDetails_networkOptions$key } from "@/api/__generated__/DeploymentDetails_networkOptions.graphql";
 import type { DeploymentDetails_runtime$key } from "@/api/__generated__/DeploymentDetails_runtime.graphql";
@@ -100,6 +101,7 @@ const DEPLOYMENT_DETAILS_CONTAINER_DEPLOYMENTS_FRAGMENT = graphql`
           ...DeploymentDetails_volumeDeployments
           ...DeploymentDetails_fileBinds
           ...DeploymentDetails_envFiles
+          ...DeploymentDetails_secretRefDeployments
           ...DeploymentDetails_runtime
         }
       }
@@ -157,6 +159,25 @@ const DEPLOYMENT_DETAILS_ENV_FILES_FRAGMENT = graphql`
       deviceFile {
         id
         pathOnDevice
+      }
+    }
+  }
+`;
+
+const DEPLOYMENT_DETAILS_SECRET_REF_DEPLOYMENTS_FRAGMENT = graphql`
+  fragment DeploymentDetails_secretRefDeployments on ContainerDeployment {
+    id
+    secretRefDeployments {
+      id
+      state
+      isReady
+      secretRef {
+        id
+        target
+        secret {
+          id
+          name
+        }
       }
     }
   }
@@ -385,6 +406,7 @@ interface ContainerDeploymentItemProps {
     DeploymentDetails_deviceRequestDeployments$key &
     DeploymentDetails_fileBinds$key &
     DeploymentDetails_envFiles$key &
+    DeploymentDetails_secretRefDeployments$key &
     DeploymentDetails_runtime$key;
   imageDeployment: any;
   containerState: string;
@@ -492,6 +514,11 @@ const ContainerDeploymentItem = ({
 
   const runtimeData = useFragment<DeploymentDetails_runtime$key>(
     DEPLOYMENT_DETAILS_RUNTIME_FRAGMENT,
+    containerFragmentKey,
+  );
+
+  const secretRefData = useFragment<DeploymentDetails_secretRefDeployments$key>(
+    DEPLOYMENT_DETAILS_SECRET_REF_DEPLOYMENTS_FRAGMENT,
     containerFragmentKey,
   );
 
@@ -670,6 +697,22 @@ const ContainerDeploymentItem = ({
       },
     );
 
+    const secretsSubTree = buildSubTree(
+      prefix,
+      "secret",
+      secretRefData?.secretRefDeployments ?? [],
+      (srd) => srd.secretRef?.secret?.name || unnamed,
+      {
+        title: intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.secrets",
+          defaultMessage: "Secrets",
+        }),
+        empty,
+        unnamed,
+      },
+      (srd) => srd.secretRef?.target ?? null,
+    );
+
     const imageTreeNode: TreeNode = {
       id: `${prefix}-image-${imageDeployment?.image?.id}`,
       name:
@@ -824,12 +867,14 @@ const ContainerDeploymentItem = ({
           networkOptionsSubTree,
           fileBindsSubTree,
           envFilesSubTree,
+          secretsSubTree,
         ],
       },
     ];
   }, [
     fileBindsData,
     envFilesData,
+    secretRefData,
     networkData,
     networkOptionsData,
     volumeData,

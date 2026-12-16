@@ -2056,6 +2056,198 @@ input ReleaseUpdateRequiredSystemModelsInput {
   id: ID
 }
 
+type secret_ref_deployments_by_device_result {
+  created: SecretRefDeployment
+  updated: SecretRefDeployment
+  destroyed: ID
+}
+
+enum SecretRefDeploymentSortField {
+  ID
+  STATE
+  SECRET_REF_ID
+  IS_READY
+}
+
+input SecretRefDeploymentFilterIsReady {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean!]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
+}
+
+input SecretRefDeploymentFilterSecretRefId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input SecretRefDeploymentFilterState {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+}
+
+input SecretRefDeploymentFilterId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input SecretRefDeploymentFilterInput {
+  and: [SecretRefDeploymentFilterInput!]
+  or: [SecretRefDeploymentFilterInput!]
+  not: [SecretRefDeploymentFilterInput!]
+  id: SecretRefDeploymentFilterId
+  state: SecretRefDeploymentFilterState
+  secretRefId: SecretRefDeploymentFilterSecretRefId
+  secretRef: SecretRefFilterInput
+  containerDeployments: ContainerDeploymentFilterInput
+  isReady: SecretRefDeploymentFilterIsReady
+}
+
+input SecretRefDeploymentSortInput {
+  order: SortOrder
+  field: SecretRefDeploymentSortField!
+}
+
+type SecretRefDeployment {
+  id: ID!
+  state: String
+  secretRefId: ID
+  secretRef: SecretRef
+  containerDeployments(
+    "How to sort the records in the response"
+    sort: [ContainerDeploymentSortInput]
+
+    "A filter to limit the results"
+    filter: ContainerDeploymentFilterInput
+
+    "The number of records to return."
+    limit: Int
+
+    "The number of records to skip."
+    offset: Int
+  ): [ContainerDeployment!]!
+  isReady: Boolean
+}
+
+type secret_deployments_by_device_result {
+  created: SecretDeployment
+  updated: SecretDeployment
+  destroyed: ID
+}
+
+enum SecretDeploymentSortField {
+  ID
+  STATE
+  SECRET_ID
+  IS_READY
+}
+
+input SecretDeploymentFilterIsReady {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean!]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
+}
+
+input SecretDeploymentFilterSecretId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input SecretDeploymentFilterState {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+}
+
+input SecretDeploymentFilterId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input SecretDeploymentFilterInput {
+  and: [SecretDeploymentFilterInput!]
+  or: [SecretDeploymentFilterInput!]
+  not: [SecretDeploymentFilterInput!]
+  id: SecretDeploymentFilterId
+  state: SecretDeploymentFilterState
+  secretId: SecretDeploymentFilterSecretId
+  secret: SecretFilterInput
+  isReady: SecretDeploymentFilterIsReady
+}
+
+input SecretDeploymentSortInput {
+  order: SortOrder
+  field: SecretDeploymentSortField!
+}
+
+type SecretDeployment {
+  id: ID!
+  state: String
+  secretId: ID
+  secret: Secret
+  isReady: Boolean
+}
+
 enum SecretRefSortField {
   ID
   TARGET
@@ -6597,6 +6789,10 @@ input ContainerDeploymentFilterInput {
 
   volumeDeployments: VolumeDeploymentFilterInput
 
+  secretDeployments: SecretDeploymentFilterInput
+
+  secretRefDeployments: SecretRefDeploymentFilterInput
+
   deviceMappingDeployments: DeviceMappingDeploymentFilterInput
 
   deviceRequestDeployments: DeviceRequestDeploymentFilterInput
@@ -6687,6 +6883,34 @@ type ContainerDeployment {
     "The number of records to return to the end. Maximum 250"
     last: Int
   ): VolumeDeploymentConnection!
+
+  secretDeployments(
+    "How to sort the records in the response"
+    sort: [SecretDeploymentSortInput]
+
+    "A filter to limit the results"
+    filter: SecretDeploymentFilterInput
+
+    "The number of records to return."
+    limit: Int
+
+    "The number of records to skip."
+    offset: Int
+  ): [SecretDeployment!]!
+
+  secretRefDeployments(
+    "How to sort the records in the response"
+    sort: [SecretRefDeploymentSortInput]
+
+    "A filter to limit the results"
+    filter: SecretRefDeploymentFilterInput
+
+    "The number of records to return."
+    limit: Int
+
+    "The number of records to skip."
+    offset: Int
+  ): [SecretRefDeployment!]!
 
   deviceMappingDeployments(
     "How to sort the records in the response"
@@ -13861,6 +14085,20 @@ type RootSubscriptionType {
     "A filter to limit the results"
     filter: ImagePolicyFilterInput
   ): image_policy_result
+
+  secretDeploymentsByDevice(
+    "A filter to limit the results"
+    filter: SecretDeploymentFilterInput
+
+    deviceId: ID!
+  ): secret_deployments_by_device_result
+
+  secretRefDeploymentsByDevice(
+    "A filter to limit the results"
+    filter: SecretRefDeploymentFilterInput
+
+    deviceId: ID!
+  ): secret_ref_deployments_by_device_result
 
   baseImage(
     "A filter to limit the results"

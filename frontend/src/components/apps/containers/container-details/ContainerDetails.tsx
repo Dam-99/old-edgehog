@@ -484,6 +484,22 @@ const messages = defineMessages({
     id: "components.apps.containers.container-details.ContainerDetails.secretsLabel",
     defaultMessage: "Secrets",
   },
+  noSecrets: {
+    id: "components.apps.containers.container-details.ContainerDetails.noSecrets",
+    defaultMessage: "No secrets configured.",
+  },
+  secretNameLabel: {
+    id: "components.apps.containers.container-details.ContainerDetails.secretNameLabel",
+    defaultMessage: "Secret",
+  },
+  secretTargetLabel: {
+    id: "components.apps.containers.container-details.ContainerDetails.secretTargetLabel",
+    defaultMessage: "Target File",
+  },
+  secretPermissionsLabel: {
+    id: "components.apps.containers.container-details.ContainerDetails.secretPermissionsLabel",
+    defaultMessage: "Permissions",
+  },
 });
 
 const CONTAINER_DETAILS_FRAGMENT = graphql`
@@ -644,6 +660,21 @@ const CONTAINER_DETAILS_FRAGMENT = graphql`
             repository {
               name
             }
+          }
+        }
+      }
+    }
+    secretRefs {
+      edges {
+        node {
+          id
+          target
+          uid
+          gid
+          mode
+          secret {
+            id
+            name
           }
         }
       }
@@ -1728,6 +1759,94 @@ const FileMountsSection = ({ data, open, onToggle }: SectionComponentProps) => (
   </Section>
 );
 
+const SecretRefDetails = ({
+  secretRefs,
+}: {
+  secretRefs: ContainerDetailsFragment$data["secretRefs"];
+}) => {
+  const edges = secretRefs?.edges ?? [];
+
+  if (!edges.length) {
+    return (
+      <p className="fst-italic mb-0">
+        <FormattedMessage {...messages.noSecrets} />
+      </p>
+    );
+  }
+
+  return (
+    <div className="p-2 mb-2 border rounded">
+      <Container fluid>
+        <Row className="mb-2">
+          <Col>
+            <FormattedMessage {...messages.secretNameLabel} />
+          </Col>
+          <Col>
+            <FormattedMessage {...messages.secretTargetLabel} />
+          </Col>
+          <Col xs="auto" style={{ minWidth: 220 }}>
+            <FormattedMessage {...messages.secretPermissionsLabel} />
+          </Col>
+        </Row>
+
+        {edges.map((edge) => {
+          const secretRef = edge.node;
+
+          return (
+            <Row className="mb-3 align-items-start" key={secretRef.id}>
+              <Col>
+                <Form.Control readOnly value={secretRef.secret.name} />
+              </Col>
+
+              <Col>
+                <Form.Control
+                  readOnly
+                  value={secretRef.target ?? ""}
+                  placeholder="-"
+                />
+              </Col>
+
+              <Col xs="auto" style={{ minWidth: 220 }}>
+                <div
+                  className="d-flex align-items-center gap-1 font-monospace small"
+                  style={{ minHeight: "38px" }}
+                >
+                  {secretRef.mode !== undefined && secretRef.mode !== null ? (
+                    <span className="badge bg-light text-dark border">
+                      {modeToOctal(secretRef.mode)} (
+                      {modeToSymbolic(secretRef.mode)})
+                    </span>
+                  ) : (
+                    <span className="text-muted fst-italic">
+                      <FormattedMessage
+                        id="components.apps.containers.container-details.ContainerDetails.defaultPerms"
+                        defaultMessage="Default mode"
+                      />
+                    </span>
+                  )}
+                  {(secretRef.uid !== undefined && secretRef.uid !== null) ||
+                  (secretRef.gid !== undefined && secretRef.gid !== null) ? (
+                    <span className="text-muted ms-1">
+                      (UID: {secretRef.uid ?? "-"} / GID: {secretRef.gid ?? "-"}
+                      )
+                    </span>
+                  ) : null}
+                </div>
+              </Col>
+            </Row>
+          );
+        })}
+      </Container>
+    </div>
+  );
+};
+
+const SecretsSection = ({ data, open, onToggle }: SectionComponentProps) => (
+  <Section label={messages.secretsLabel} open={open} onToggle={onToggle}>
+    <SecretRefDetails secretRefs={data.secretRefs} />
+  </Section>
+);
+
 type ContainerDetailsProps = {
   container: ContainerDetailsFragment$key;
 };
@@ -1780,6 +1899,12 @@ const ContainerDetails = ({ container }: ContainerDetailsProps) => {
         data={data}
         open={isSectionOpen("fileMounts")}
         onToggle={() => toggleSection("fileMounts")}
+      />
+
+      <SecretsSection
+        data={data}
+        open={isSectionOpen("secrets")}
+        onToggle={() => toggleSection("secrets")}
       />
 
       <DeviceMappingsSection
