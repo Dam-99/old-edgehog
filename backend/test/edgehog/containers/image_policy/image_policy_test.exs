@@ -297,6 +297,28 @@ defmodule Edgehog.Containers.ImagePolicyTest do
                  tenant: tenant_a
                )
     end
+
+    test "sets user_defined on create and filters list_user_defined_image_policies", %{
+      tenant: tenant
+    } do
+      active_policy =
+        image_policy_fixture(tenant: tenant, repository: "docker.io/active", type: :reject)
+
+      assert active_policy.user_defined == true
+
+      deleting_policy =
+        image_policy_fixture(tenant: tenant, repository: "docker.io/deleting", type: :reject)
+
+      Ash.Seed.update!(deleting_policy, %{in_deletion: true}, tenant: tenant)
+
+      non_user_policy =
+        image_policy_fixture(tenant: tenant, repository: "docker.io/device", type: :reject)
+
+      Ash.Seed.update!(non_user_policy, %{user_defined: false}, tenant: tenant)
+
+      assert {:ok, listed} = Containers.list_user_defined_image_policies(tenant: tenant)
+      assert Enum.map(listed, & &1.id) == [active_policy.id]
+    end
   end
 
   defp expected_registry_id(repository) do

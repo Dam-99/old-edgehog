@@ -60,9 +60,10 @@ defmodule Edgehog.Containers.PublicKey do
 
       upsert? true
       upsert_identity :unique_fingerprint
-      upsert_fields [:label, :pem]
-      upsert_condition expr(is_nil(pem) and not in_deletion)
+      upsert_fields [:label, :pem, :user_defined]
+      upsert_condition expr(not user_defined and not in_deletion)
 
+      change set_attribute(:user_defined, true)
       change Changes.ComputeFingerprint
       change {StartPropertyCampaign, mechanism: :public_key_add}
     end
@@ -100,6 +101,11 @@ defmodule Edgehog.Containers.PublicKey do
 
       change {StartPropertyCampaign, mechanism: :public_key_unset, destroy_if_finished?: true}
     end
+
+    read :user_defined do
+      description "Lists active user-defined public keys."
+      filter expr(user_defined and not in_deletion)
+    end
   end
 
   attributes do
@@ -127,6 +133,11 @@ defmodule Edgehog.Containers.PublicKey do
       default false
       writable? false
       public? true
+    end
+
+    attribute :user_defined, :boolean do
+      description "Whether this public key was created by a user rather than reported by a device."
+      default false
     end
 
     timestamps()

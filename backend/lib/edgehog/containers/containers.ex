@@ -615,6 +615,7 @@ defmodule Edgehog.Containers do
     resource Edgehog.Containers.PublicKey do
       define :fetch_public_key, action: :read, get_by: [:id]
       define :fetch_public_key_by_fingerprint, action: :read, get_by: [:fingerprint]
+      define :list_user_defined_public_keys, action: :user_defined
       define :register_device_public_key, action: :from_device, args: [:fingerprint]
       define :update_public_key, action: :update
       define :delete_public_key, action: :delete
@@ -624,6 +625,7 @@ defmodule Edgehog.Containers do
     resource Edgehog.Containers.ImagePolicy do
       define :fetch_image_policy, action: :read, get_by: [:id]
       define :fetch_image_policy_by_registry_id, action: :read, get_by: [:registry_id]
+      define :list_user_defined_image_policies, action: :user_defined
       define :update_image_policy, action: :update
       define :delete_image_policy, action: :delete
       define :destroy_image_policy, action: :destroy

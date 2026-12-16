@@ -209,5 +209,41 @@ defmodule Edgehog.Containers.PublicKeyTest do
                &(&1.field == :fingerprint and &1.message == "has already been taken")
              )
     end
+
+    test "tracks user_defined across create, device registration, upsert, and user_defined read",
+         %{tenant: tenant} do
+      pem = x509_certificate_pem_fixture()
+      {:ok, stub_fp} = PublicKey.Fingerprint.from_pem(pem)
+
+      user_key = public_key_fixture(tenant: tenant, label: "user-key")
+      assert user_key.user_defined == true
+
+      deleting_key = public_key_fixture(tenant: tenant, label: "deleting-key")
+      Ash.Seed.update!(deleting_key, %{in_deletion: true}, tenant: tenant)
+
+      assert {:ok, stub} = Containers.register_device_public_key(stub_fp, tenant: tenant)
+      assert stub.user_defined == false
+
+      assert {:ok, listed} = Containers.list_user_defined_public_keys(tenant: tenant)
+      assert Enum.map(listed, & &1.id) == [user_key.id]
+
+      # Upserting a device-reported stub through :create promotes user_defined to true
+      assert {:ok, promoted} =
+               Ash.create(PublicKey, %{label: "promoted", pem: pem}, tenant: tenant)
+
+      assert promoted.id == stub.id
+      assert promoted.user_defined == true
+
+      # Device re-reporting an existing user-defined key keeps user_defined true
+      assert {:ok, re_reported} =
+               Containers.register_device_public_key(user_key.fingerprint, tenant: tenant)
+
+      assert re_reported.user_defined == true
+
+      assert {:ok, listed_after_upsert} =
+               Containers.list_user_defined_public_keys(tenant: tenant)
+
+      assert MapSet.new(listed_after_upsert, & &1.id) == MapSet.new([user_key.id, promoted.id])
+    end
   end
 end

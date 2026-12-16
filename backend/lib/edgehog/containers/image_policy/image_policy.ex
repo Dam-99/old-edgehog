@@ -65,6 +65,7 @@ defmodule Edgehog.Containers.ImagePolicy do
       change manage_relationship(:public_key_id, :public_key, type: :append),
         where: [present(:public_key_id)]
 
+      change set_attribute(:user_defined, true)
       change Changes.ValidatePublicKeyNotInDeletion, only_when_valid?: true
       change {StartPropertyCampaign, mechanism: :image_policy_add}
     end
@@ -101,6 +102,11 @@ defmodule Edgehog.Containers.ImagePolicy do
       change set_attribute(:in_deletion, true)
 
       change {StartPropertyCampaign, mechanism: :image_policy_unset, destroy_if_finished?: true}
+    end
+
+    read :user_defined do
+      description "Lists active user-defined image policies."
+      filter expr(user_defined and not in_deletion)
     end
   end
 
@@ -148,6 +154,11 @@ defmodule Edgehog.Containers.ImagePolicy do
       default false
       writable? false
       public? true
+    end
+
+    attribute :user_defined, :boolean do
+      description "Whether this image policy was created by a user rather than reported by a device."
+      default false
     end
 
     timestamps()
