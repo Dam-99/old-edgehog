@@ -50,6 +50,7 @@ defmodule Edgehog.Astarte.Device.AvailableImagesTest do
       "data" => %{
         "uniqueid1" => %{
           "pulled" => true,
+          "verified" => true,
           "status" => "Pulled",
           "imageId" => "sha256:abc123",
           "repoTags" => ["nginx:latest"],
@@ -58,6 +59,10 @@ defmodule Edgehog.Astarte.Device.AvailableImagesTest do
         },
         "uniqueid2" => %{
           "pulled" => false
+        },
+        "uniqueid3" => %{
+          "pulled" => true,
+          "verified" => false
         }
       }
     }
@@ -73,6 +78,7 @@ defmodule Edgehog.Astarte.Device.AvailableImagesTest do
              %ImageStatus{
                id: "uniqueid1",
                pulled: true,
+               verified: true,
                status: :pulled,
                image_id: "sha256:abc123",
                repo_tags: ["nginx:latest"],
@@ -82,6 +88,11 @@ defmodule Edgehog.Astarte.Device.AvailableImagesTest do
              %ImageStatus{
                id: "uniqueid2",
                pulled: false
+             },
+             %ImageStatus{
+               id: "uniqueid3",
+               pulled: true,
+               verified: false
              }
            ]
   end

@@ -201,6 +201,9 @@ defmodule EdgehogWeb.Schema.AstarteTypes do
     @desc "Whether the image is pulled or not."
     field :pulled, :boolean
 
+    @desc "Whether the image signature has been verified or not."
+    field :verified, :boolean
+
     @desc "The status of the image."
     field :status, :string do
       resolve fn image, _, _ ->

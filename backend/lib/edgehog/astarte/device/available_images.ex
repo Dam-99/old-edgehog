@@ -40,6 +40,7 @@ defmodule Edgehog.Astarte.Device.AvailableImages do
     %ImageStatus{
       id: image_path_id,
       pulled: properties["pulled"],
+      verified: properties["verified"],
       status: parse_status(properties["status"]),
       image_id: properties["imageId"],
       repo_tags: properties["repoTags"],

@@ -611,6 +611,7 @@ defmodule EdgehogWeb.Schema.Query.DeviceTest do
         {:ok,
          available_images_fixture({
            [
+             verified: true,
              status: :pulled,
              image_id: "sha256:abc123",
              repo_tags: ["nginx:latest"],
@@ -627,6 +628,7 @@ defmodule EdgehogWeb.Schema.Query.DeviceTest do
           availableImages {
             id
             pulled
+            verified
             status
             imageId
             repoTags
@@ -645,6 +647,7 @@ defmodule EdgehogWeb.Schema.Query.DeviceTest do
       assert %{
                "id" => "uniqueid1",
                "pulled" => true,
+               "verified" => true,
                "status" => "Pulled",
                "imageId" => "sha256:abc123",
                "repoTags" => ["nginx:latest"],
@@ -655,6 +658,7 @@ defmodule EdgehogWeb.Schema.Query.DeviceTest do
       assert %{
                "id" => "uniqueid2",
                "pulled" => false,
+               "verified" => nil,
                "status" => nil,
                "imageId" => nil,
                "repoTags" => nil,

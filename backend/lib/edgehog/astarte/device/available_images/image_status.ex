@@ -24,6 +24,7 @@ defmodule Edgehog.Astarte.Device.AvailableImages.ImageStatus do
   defstruct [
     :id,
     :pulled,
+    :verified,
     :status,
     :image_id,
     :repo_tags,
@@ -42,6 +43,7 @@ defmodule Edgehog.Astarte.Device.AvailableImages.ImageStatus do
   @type t() :: %__MODULE__{
           id: String.t(),
           pulled: boolean(),
+          verified: boolean() | nil,
           status: status() | nil,
           image_id: String.t() | nil,
           repo_tags: list(String.t()) | nil,
