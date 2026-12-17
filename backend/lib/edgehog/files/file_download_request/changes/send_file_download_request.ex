@@ -30,13 +30,25 @@ defmodule Edgehog.Files.FileDownloadRequest.Changes.SendFileDownloadRequest do
 
   @impl Ash.Resource.Change
   def change(changeset, _opts, %{tenant: tenant}) do
-    Ash.Changeset.after_transaction(changeset, fn _changeset, result ->
-      with {:ok, file_download_request} <- result,
-           file_download_request = Ash.load!(file_download_request, :tenant, tenant: tenant),
-           {:ok, _pid} <-
-             Provisioner.provision(file_download_request, file_download_request.tenant) do
-        {:ok, file_download_request}
-      end
-    end)
+    if run_provisioner?(changeset) do
+      Ash.Changeset.after_transaction(changeset, &provision_download(&1, &2, tenant))
+    else
+      changeset
+    end
+  end
+
+  defp provision_download(_changeset, {:ok, file_download_request}, tenant) do
+    file_download_request = Ash.load!(file_download_request, :tenant, tenant: tenant)
+
+    with {:ok, _pid} <- Provisioner.provision(file_download_request, file_download_request.tenant) do
+      {:ok, file_download_request}
+    end
+  end
+
+  defp provision_download(_changeset, result, _tenant), do: result
+
+  defp run_provisioner?(changeset) do
+    changeset.context[:run_provisioner] != false and
+      get_in(changeset.context, [:shared, :run_provisioner]) != false
   end
 end

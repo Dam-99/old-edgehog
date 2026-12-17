@@ -36,10 +36,13 @@ defmodule Edgehog.Files.Supervisor do
     children = [
       # Registries
       {Registry, keys: :unique, name: Edgehog.Files.FileDownloadRequest.Provisioner.Registry},
+      {Registry, keys: :unique, name: Edgehog.Files.FileMoveRequest.Provisioner.Registry},
 
       # Supervisors
       {DynamicSupervisor,
-       name: Edgehog.Containers.File.Provisioner.Supervisor, strategy: :one_for_one}
+       name: Edgehog.Containers.File.Provisioner.Supervisor, strategy: :one_for_one},
+      {DynamicSupervisor,
+       name: Edgehog.Files.FileMoveRequest.Provisioner.Supervisor, strategy: :one_for_one}
     ]
 
     Supervisor.init(children, strategy: :one_for_one)

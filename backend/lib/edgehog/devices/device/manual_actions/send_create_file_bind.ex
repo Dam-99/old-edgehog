@@ -26,13 +26,15 @@ defmodule Edgehog.Devices.Device.ManualActions.SendCreateFileBind do
   alias Edgehog.Astarte.Device.CreateBind.RequestData, as: BindRequestData
 
   @impl Ash.Resource.ManualUpdate
-  def update(changeset, _opts, _context) do
+  def update(changeset, _opts, context) do
     device = changeset.data
+    opts = Ash.Scope.to_opts(context)
 
     with {:ok, deployment} <- Ash.Changeset.fetch_argument(changeset, :deployment),
          {:ok, file_bind} <- Ash.Changeset.fetch_argument(changeset, :file_bind),
-         {:ok, file_bind} <- Ash.load(file_bind, file_mount: :mountpoint),
-         {:ok, device} <- Ash.load(device, :appengine_client),
+         {:ok, file_bind} <-
+           Ash.load(file_bind, [:resolved_target_file_id, file_mount: :mountpoint], opts),
+         {:ok, device} <- Ash.load(device, :appengine_client, opts),
          {:ok, target_id} <- fetch_bind_target_id(file_bind),
          {:ok, target_type} <- fetch_bind_target_type(file_bind) do
       data = %BindRequestData{
@@ -50,10 +52,7 @@ defmodule Edgehog.Devices.Device.ManualActions.SendCreateFileBind do
     end
   end
 
-  defp fetch_bind_target_id(%{file_download_request_id: id}) when is_binary(id),
-    do: {:ok, id}
-
-  defp fetch_bind_target_id(%{device_file_id: id}) when is_binary(id), do: {:ok, id}
+  defp fetch_bind_target_id(%{resolved_target_file_id: id}) when is_binary(id), do: {:ok, id}
 
   defp fetch_bind_target_id(%{id: id}),
     do: {:error, "file bind #{id} has no target: the uploaded file was not provisioned"}

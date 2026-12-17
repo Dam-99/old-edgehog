@@ -18,17 +18,22 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-defmodule Edgehog.Triggers.IncomingData.Handlers.FileDeleteResponse do
+defmodule Edgehog.Triggers.IncomingData.Handlers.StorageResponse do
   @moduledoc """
-  File delete response handler
+  Handler for `io.edgehog.devicemanager.storage.Response` events.
+
+  Dispatches storage operation responses by `event.value["type"]` (`"delete"`
+  and `"move"`).
   """
   @behaviour Ash.Astarte.Triggers.HandlerBehavior
 
   alias Ash.Astarte.Triggers.HandlerBehavior
   alias Edgehog.Files
 
+  require Logger
+
   @impl HandlerBehavior
-  def handle_event(event, _opts, %{tenant: tenant}) do
+  def handle_event(%{value: %{"type" => "delete"}} = event, _opts, %{tenant: tenant}) do
     request_id = event.value["id"]
     response_code = event.value["code"]
     response_messages = event.value["messages"]
@@ -56,5 +61,41 @@ defmodule Edgehog.Triggers.IncomingData.Handlers.FileDeleteResponse do
       ],
       tenant: tenant
     )
+  end
+
+  def handle_event(%{value: %{"type" => "move"}} = event, _opts, %{tenant: tenant}) do
+    request_id = event.value["id"]
+    response_code = event.value["code"]
+    response_messages = event.value["messages"]
+
+    file_move_request = Files.fetch_file_move_request!(request_id, tenant: tenant)
+
+    if file_move_request.status in [:pending, :sent] do
+      status =
+        case response_code do
+          0 -> :completed
+          _ -> :failed
+        end
+
+      Files.set_file_move_response(
+        file_move_request,
+        [
+          status: status,
+          response_code: response_code,
+          response_messages: response_messages
+        ],
+        tenant: tenant
+      )
+    else
+      {:ok, file_move_request}
+    end
+  end
+
+  def handle_event(event, _opts, _context) do
+    Logger.warning(
+      "Ignoring storage.Response event with unrecognized type: #{inspect(event.value)}"
+    )
+
+    :ok
   end
 end

@@ -20,32 +20,33 @@
 
 defmodule Edgehog.Containers.FileBind.Changes.HandleFileBindDeletion do
   @moduledoc """
-  Deletes the bucket object uploaded for a target-less file bind.
-
-  Bucket objects are kept after the file download request completes so
-  redeploys can reuse them, and are removed only when the file bind itself
-  is destroyed. Binds that never received an upload have nothing to delete.
+  Deletes the bucket object(s) uploaded for a file bind and any in-flight
+  or recorded uploaded file bind updates when the file bind is destroyed.
   """
   use Ash.Resource.Change
 
   alias Edgehog.Containers.FileBind.Storage, as: FileBindStorage
 
   @impl Ash.Resource.Change
+  def change(%Ash.Changeset{valid?: false} = changeset, _opts, _context), do: changeset
+
   def change(changeset, _opts, _context) do
-    Ash.Changeset.after_transaction(changeset, &delete_object(&1, &2))
+    Ash.Changeset.after_transaction(changeset, &delete_objects/2)
   end
 
-  defp delete_object(changeset, {:ok, file_bind} = result) do
-    if file_bind.uploaded do
-      tenant_id = changeset.to_tenant
-      file_path = FileBindStorage.file_path(tenant_id, file_bind.id, file_bind.file_name)
+  defp delete_objects(changeset, {:ok, file_bind} = result) do
+    tenant_id = changeset.to_tenant
 
+    file_bind.active_update_storage_keys
+    |> then(fn keys -> if file_bind.uploaded, do: [file_bind.storage_key | keys], else: keys end)
+    |> Enum.uniq()
+    |> Enum.each(fn key ->
       # Best effort cleanup
-      _ = FileBindStorage.delete(file_path)
-    end
+      _ = tenant_id |> FileBindStorage.file_path(file_bind.id, key) |> FileBindStorage.delete()
+    end)
 
     result
   end
 
-  defp delete_object(_changeset, result), do: result
+  defp delete_objects(_changeset, result), do: result
 end

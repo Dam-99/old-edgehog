@@ -40,7 +40,6 @@ defmodule Edgehog.Triggers.IncomingData do
   alias Edgehog.Triggers.IncomingData.Handlers.DeploymentEvent
   alias Edgehog.Triggers.IncomingData.Handlers.EnvFileEvent
   alias Edgehog.Triggers.IncomingData.Handlers.FileBindEvent
-  alias Edgehog.Triggers.IncomingData.Handlers.FileDeleteResponse
   alias Edgehog.Triggers.IncomingData.Handlers.FileStorage
   alias Edgehog.Triggers.IncomingData.Handlers.FileTransfer
   alias Edgehog.Triggers.IncomingData.Handlers.ForwarderSessionState
@@ -50,6 +49,7 @@ defmodule Edgehog.Triggers.IncomingData do
   alias Edgehog.Triggers.IncomingData.Handlers.OTAEvent
   alias Edgehog.Triggers.IncomingData.Handlers.OTAResponse
   alias Edgehog.Triggers.IncomingData.Handlers.PublicKeyEvent
+  alias Edgehog.Triggers.IncomingData.Handlers.StorageResponse
   alias Edgehog.Triggers.IncomingData.Handlers.SystemInfo
   alias Edgehog.Triggers.IncomingData.Handlers.VolumeEvent
 
@@ -170,7 +170,7 @@ defmodule Edgehog.Triggers.IncomingData do
       filter interface: "io.edgehog.devicemanager.fileTransfer.Progress"
     end
 
-    handler FileDeleteResponse do
+    handler StorageResponse do
       filter interface: "io.edgehog.devicemanager.storage.Response"
     end
 

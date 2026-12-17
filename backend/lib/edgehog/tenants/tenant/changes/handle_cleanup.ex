@@ -25,9 +25,9 @@ defmodule Edgehog.Tenants.Tenant.Changes.HandleCleanup do
   alias Edgehog.Assets
   alias Edgehog.BaseImages.BaseImage
   alias Edgehog.BaseImages.BucketStorage, as: BaseImageStorage
+  alias Edgehog.Containers
   alias Edgehog.Containers.EnvFile
   alias Edgehog.Containers.EnvFile.Storage, as: EnvFileStorage
-  alias Edgehog.Containers.FileBind
   alias Edgehog.Containers.FileBind.Storage, as: FileBindStorage
   alias Edgehog.Devices.SystemModel
   alias Edgehog.Files.EphemeralFile
@@ -63,10 +63,8 @@ defmodule Edgehog.Tenants.Tenant.Changes.HandleCleanup do
       |> Ash.Query.filter(manual?)
       |> Ash.read!(tenant: tenant)
 
-    uploaded_file_binds =
-      FileBind
-      |> Ash.Query.filter(uploaded)
-      |> Ash.read!(tenant: tenant)
+    file_binds_with_objects =
+      Containers.list_file_binds_with_objects!(tenant: tenant)
 
     uploaded_env_files =
       EnvFile
@@ -81,7 +79,7 @@ defmodule Edgehog.Tenants.Tenant.Changes.HandleCleanup do
           cleanup_repository_files(repository_files)
           cleanup_ephemeral_files(manual_file_download_requests, tenant.tenant_id)
           cleanup_ephemeral_images(manual_otas, tenant.tenant_id)
-          cleanup_file_binds(uploaded_file_binds, tenant.tenant_id)
+          cleanup_file_binds(file_binds_with_objects, tenant.tenant_id)
           cleanup_env_files(uploaded_env_files, tenant.tenant_id)
         catch
           signal, error ->
@@ -139,8 +137,16 @@ defmodule Edgehog.Tenants.Tenant.Changes.HandleCleanup do
 
   defp cleanup_file_binds(file_binds, tenant_id) do
     Enum.each(file_binds, fn file_bind ->
-      file_path = FileBindStorage.file_path(tenant_id, file_bind.id, file_bind.file_name)
-      _ = FileBindStorage.delete(file_path)
+      keys =
+        if file_bind.uploaded,
+          do: [file_bind.storage_key | file_bind.active_update_storage_keys],
+          else: file_bind.active_update_storage_keys
+
+      keys
+      |> Enum.uniq()
+      |> Enum.each(fn key ->
+        _ = FileBindStorage.delete(FileBindStorage.file_path(tenant_id, file_bind.id, key))
+      end)
     end)
   end
 

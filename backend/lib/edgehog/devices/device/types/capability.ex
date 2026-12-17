@@ -33,6 +33,8 @@ defmodule Edgehog.Devices.Device.Types.Capability do
       file_transfer_read: "The device supports reading files from it.",
       file_transfer_delete:
         "The device supports deleting files transferred to the device using file transfer storage",
+      file_transfer_move:
+        "The device supports moving files transferred to the device using file transfer storage.",
       geolocation: "The device can be geolocated.",
       hardware_info: "The device provides information about its hardware.",
       image_policies: "The device supports container image signature verification policies.",

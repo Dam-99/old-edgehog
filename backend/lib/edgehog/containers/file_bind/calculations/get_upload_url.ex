@@ -20,35 +20,56 @@
 
 defmodule Edgehog.Containers.FileBind.Calculations.GetUploadUrl do
   @moduledoc """
-  Returns a presigned PUT URL the client can use to upload the file
-  for a target-less file bind.
-
-  The object key is `uploads/tenants/<tenant_id>/file_binds/<file_bind_id>/file`.
-  The object is kept in the bucket after the download request completes so
-  redeploys can reuse it. It is deleted when the file bind is destroyed.
+  Returns a presigned PUT URL (and, when `versioned?: true`, a generated
+  versioned `storage_key` wrapped in `%UploadUrl{}`) for uploading or replacing
+  a container file bind.
   """
   use Ash.Resource.Calculation
 
   alias Ash.Resource.Calculation
   alias Edgehog.Containers.FileBind.Storage, as: FileBindStorage
+  alias Edgehog.Containers.FileBind.Types.UploadUrl
+
+  @option_schema [
+    versioned?: [
+      type: :boolean,
+      default: false
+    ]
+  ]
 
   @impl Calculation
-  def load(_query, _opts, _context) do
-    [:id, :file_name]
+  def init(opts), do: Spark.Options.validate(opts, @option_schema)
+
+  @impl Calculation
+  def load(_query, opts, _context) do
+    if opts[:versioned?], do: [:id], else: [:id, :storage_key]
   end
 
   @impl Calculation
-  def calculate(records, _opts, context) do
+  def calculate(records, opts, context) do
     tenant_id = extract_tenant_id(context)
+    versioned? = opts[:versioned?]
 
     Enum.map(records, fn file_bind ->
-      file_path = FileBindStorage.file_path(tenant_id, file_bind.id, file_bind.file_name)
+      storage_key = if versioned?, do: Ash.UUIDv7.generate(), else: file_bind.storage_key
 
-      case FileBindStorage.create_presigned_urls(file_path) do
-        {:ok, %{put_url: put_url}} -> put_url
-        {:error, _reason} -> nil
-      end
+      tenant_id
+      |> FileBindStorage.file_path(file_bind.id, storage_key)
+      |> presigned_upload(storage_key, versioned?)
     end)
+  end
+
+  defp presigned_upload(file_path, storage_key, versioned?) do
+    case FileBindStorage.create_presigned_urls(file_path) do
+      {:ok, %{put_url: put_url}} when versioned? ->
+        %UploadUrl{upload_url: put_url, storage_key: storage_key}
+
+      {:ok, %{put_url: put_url}} ->
+        put_url
+
+      {:error, _reason} ->
+        nil
+    end
   end
 
   defp extract_tenant_id(%{tenant: %{tenant_id: tenant_id}}), do: tenant_id

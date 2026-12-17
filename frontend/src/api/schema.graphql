@@ -960,6 +960,14 @@ type Modem {
   technology: ModemTechnology
 }
 
+type FileBindUploadUrl {
+  "Presigned PUT URL the client can use to upload the replacement file."
+  uploadUrl: String!
+
+  "Versioned storage key to pass to updateFileBind after uploading."
+  storageKey: ID!
+}
+
 input CampaignMechanismInput {
   deploymentDelete: CampaignCampaignMechanismDeploymentDeleteInput
   deploymentDeploy: CampaignCampaignMechanismDeploymentDeployInput
@@ -1278,6 +1286,9 @@ enum DeviceCapability {
   "The device supports deleting files transferred to the device using file transfer storage"
   FILE_TRANSFER_DELETE
 
+  "The device supports moving files transferred to the device using file transfer storage."
+  FILE_TRANSFER_MOVE
+
   "The device supports reading files from it."
   FILE_TRANSFER_READ
 
@@ -1353,6 +1364,20 @@ enum ImagePolicyType {
 
   "Require images matching the repository scope to be signed by the specified public key."
   SIGNED_BY
+}
+
+enum FileBindUpdateStatus {
+  "The file bind was replaced successfully."
+  COMPLETED
+
+  "The replacement file is being downloaded to the device."
+  DOWNLOADING
+
+  "The file bind replacement failed."
+  FAILED
+
+  "The replacement file is being moved onto the bound target on the device."
+  MOVING
 }
 
 enum VolumeCommand {
@@ -3986,6 +4011,196 @@ type EnvFile implements Node {
   events: [EnvFileEvent!]
 }
 
+type file_bind_updates_by_file_bind_result {
+  created: FileBindUpdate
+  updated: FileBindUpdate
+}
+
+enum FileBindUpdateSortField {
+  ID
+  STATUS
+  ERROR_MESSAGE
+  INSERTED_AT
+  UPDATED_AT
+  FILE_BIND_ID
+  FILE_NAME
+}
+
+input FileBindUpdateFilterFileName {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input FileBindUpdateFilterFileBindId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input FileBindUpdateFilterUpdatedAt {
+  isNil: Boolean
+  eq: DateTime
+  notEq: DateTime
+  in: [DateTime!]
+  lessThan: DateTime
+  greaterThan: DateTime
+  lessThanOrEqual: DateTime
+  greaterThanOrEqual: DateTime
+  isDistinctFrom: DateTime
+  isNotDistinctFrom: DateTime
+}
+
+input FileBindUpdateFilterInsertedAt {
+  isNil: Boolean
+  eq: DateTime
+  notEq: DateTime
+  in: [DateTime!]
+  lessThan: DateTime
+  greaterThan: DateTime
+  lessThanOrEqual: DateTime
+  greaterThanOrEqual: DateTime
+  isDistinctFrom: DateTime
+  isNotDistinctFrom: DateTime
+}
+
+input FileBindUpdateFilterErrorMessage {
+  isNil: Boolean
+  eq: String
+  notEq: String
+  in: [String]
+  lessThan: String
+  greaterThan: String
+  lessThanOrEqual: String
+  greaterThanOrEqual: String
+  contains: String
+  isDistinctFrom: String
+  isNotDistinctFrom: String
+  stringEndsWith: String
+  stringStartsWith: String
+  like: String
+  ilike: String
+}
+
+input FileBindUpdateFilterStatus {
+  isNil: Boolean
+  eq: FileBindUpdateStatus
+  notEq: FileBindUpdateStatus
+  in: [FileBindUpdateStatus!]
+  lessThan: FileBindUpdateStatus
+  greaterThan: FileBindUpdateStatus
+  lessThanOrEqual: FileBindUpdateStatus
+  greaterThanOrEqual: FileBindUpdateStatus
+  isDistinctFrom: FileBindUpdateStatus
+  isNotDistinctFrom: FileBindUpdateStatus
+}
+
+input FileBindUpdateFilterId {
+  isNil: Boolean
+  eq: ID
+  notEq: ID
+  in: [ID!]
+  lessThan: ID
+  greaterThan: ID
+  lessThanOrEqual: ID
+  greaterThanOrEqual: ID
+  isDistinctFrom: ID
+  isNotDistinctFrom: ID
+}
+
+input FileBindUpdateFilterInput {
+  and: [FileBindUpdateFilterInput!]
+
+  or: [FileBindUpdateFilterInput!]
+
+  not: [FileBindUpdateFilterInput!]
+
+  id: FileBindUpdateFilterId
+
+  "The current status of the in-place file bind update."
+  status: FileBindUpdateFilterStatus
+
+  "Error message describing why the file bind update failed, if any."
+  errorMessage: FileBindUpdateFilterErrorMessage
+
+  insertedAt: FileBindUpdateFilterInsertedAt
+
+  updatedAt: FileBindUpdateFilterUpdatedAt
+
+  fileBindId: FileBindUpdateFilterFileBindId
+
+  fileBind: FileBindFilterInput
+
+  "Name of the replacement file being applied."
+  fileName: FileBindUpdateFilterFileName
+}
+
+input FileBindUpdateSortInput {
+  order: SortOrder
+  field: FileBindUpdateSortField!
+}
+
+type FileBindUpdate {
+  id: ID!
+
+  "The current status of the in-place file bind update."
+  status: FileBindUpdateStatus!
+
+  "Error message describing why the file bind update failed, if any."
+  errorMessage: String
+
+  insertedAt: DateTime!
+
+  updatedAt: DateTime!
+
+  fileBindId: ID!
+
+  fileBind: FileBind!
+
+  "Name of the replacement file being applied."
+  fileName: String
+}
+
+"The result of the :update_file_bind mutation"
+type UpdateFileBindResult {
+  "The successful result of the mutation"
+  result: FileBind
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+input UpdateFileBindInput {
+  fileId: ID
+  storageKey: ID
+  fileName: String
+  uncompressedFileSizeBytes: Int
+  digest: String
+  encoding: String
+  fileMode: Int
+  userId: Int
+  groupId: Int
+}
+
 "The result of the :mark_file_bind_as_uploaded mutation"
 type MarkFileBindAsUploadedResult {
   "The successful result of the mutation"
@@ -4292,6 +4507,10 @@ input FileBindFilterInput {
 
   deviceFile: DeviceFileFilterInput
 
+  updates: FileBindUpdateFilterInput
+
+  latestUpdate: FileBindUpdateFilterInput
+
   isReady: FileBindFilterIsReady
 }
 
@@ -4344,8 +4563,27 @@ type FileBind implements Node {
 
   deviceFile: DeviceFile
 
+  updates(
+    "How to sort the records in the response"
+    sort: [FileBindUpdateSortInput]
+
+    "A filter to limit the results"
+    filter: FileBindUpdateFilterInput
+
+    "The number of records to return."
+    limit: Int
+
+    "The number of records to skip."
+    offset: Int
+  ): [FileBindUpdate!]!
+
+  latestUpdate: FileBindUpdate
+
   "Presigned URL the client can use to upload the file for a target-less file bind."
   uploadUrl: String
+
+  "Presigned PUT URL and versioned storage key for replacing this file bind."
+  replacementUpload: FileBindUploadUrl
 
   isReady: Boolean
 
@@ -14202,6 +14440,9 @@ type RootMutationType {
     input: MarkFileBindAsUploadedInput
   ): MarkFileBindAsUploadedResult
 
+  "Initiates an asynchronous in-place file replacement for a deployed container file bind."
+  updateFileBind(id: ID!, input: UpdateFileBindInput): UpdateFileBindResult
+
   "Marks the file uploaded through the presigned upload URL as uploaded."
   markEnvFileAsUploaded(
     id: ID!
@@ -14481,6 +14722,13 @@ type RootSubscriptionType {
 
     deviceId: ID!
   ): volume_deployments_by_device_result
+
+  fileBindUpdatesByFileBind(
+    "A filter to limit the results"
+    filter: FileBindUpdateFilterInput
+
+    fileBindId: ID!
+  ): file_bind_updates_by_file_bind_result
 
   publicKey(
     "A filter to limit the results"

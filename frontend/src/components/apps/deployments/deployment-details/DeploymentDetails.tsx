@@ -17,9 +17,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Badge, Card, Col, Row } from "react-bootstrap";
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  OverlayTrigger,
+  Row,
+  Tooltip,
+} from "react-bootstrap";
 import Tree, { useTreeState } from "react-hyper-tree";
-import { FormattedMessage, useIntl } from "react-intl";
+import { FormattedMessage, useIntl, type IntlShape } from "react-intl";
 import {
   graphql,
   useFragment,
@@ -33,7 +41,10 @@ import type { DeploymentDetails_containerDeployments$key } from "@/api/__generat
 import type { DeploymentDetails_deviceMappingDeployments$key } from "@/api/__generated__/DeploymentDetails_deviceMappingDeployments.graphql";
 import type { DeploymentDetails_deviceRequestDeployments$key } from "@/api/__generated__/DeploymentDetails_deviceRequestDeployments.graphql";
 import type { DeploymentDetails_events$key } from "@/api/__generated__/DeploymentDetails_events.graphql";
-import type { DeploymentDetails_fileBinds$key } from "@/api/__generated__/DeploymentDetails_fileBinds.graphql";
+import type {
+  DeploymentDetails_fileBinds$data,
+  DeploymentDetails_fileBinds$key,
+} from "@/api/__generated__/DeploymentDetails_fileBinds.graphql";
 import type { DeploymentDetails_envFiles$key } from "@/api/__generated__/DeploymentDetails_envFiles.graphql";
 import type { DeploymentDetails_secretRefDeployments$key } from "@/api/__generated__/DeploymentDetails_secretRefDeployments.graphql";
 import type { DeploymentDetails_networkDeployments$key } from "@/api/__generated__/DeploymentDetails_networkDeployments.graphql";
@@ -53,12 +64,18 @@ import {
   type Event,
 } from "@/components/apps/deployments/deploymentResourceEvents";
 import { parseDeploymentState } from "@/components/apps/deployments/deployment-state/DeploymentState";
-import Icon from "@/components/ui/icon/Icon";
+import EditFileBindModal, {
+  type EditableFileBind,
+} from "@/components/apps/deployments/edit-file-bind-modal/EditFileBindModal";
+import Icon, { type IconName } from "@/components/ui/icon/Icon";
 import ResourceState from "@/components/apps/resource-state/ResourceState";
+import Spinner from "@/components/ui/spinner/Spinner";
 import { Link, Route } from "@/Navigation";
 import FullHeightCard from "@/components/ui/full-height-card/FullHeightCard";
 import UpgradeDeploymentModal from "@/components/apps/deployments/upgrade-deployment-modal/UpgradeDeploymentModal";
 import UpgradeProgressBanner from "@/components/apps/deployments/upgrade-progress-banner/UpgradeProgressBanner";
+import FileBindUpdateSubscriber from "./FileBindUpdateSubscriber";
+import "./DeploymentDetails.scss";
 
 /* eslint-disable relay/unused-fields */
 const DEPLOYMENT_DETAILS_EVENTS_FRAGMENT = graphql`
@@ -127,6 +144,9 @@ const DEPLOYMENT_DETAILS_FILE_BINDS_FRAGMENT = graphql`
     fileBinds {
       id
       fileName
+      fileMode
+      userId
+      groupId
       state
       isReady
       fileMount {
@@ -140,6 +160,14 @@ const DEPLOYMENT_DETAILS_FILE_BINDS_FRAGMENT = graphql`
       deviceFile {
         id
         pathOnDevice
+      }
+      latestUpdate {
+        id
+        status
+        fileName
+        errorMessage
+        insertedAt
+        updatedAt
       }
     }
   }
@@ -348,6 +376,8 @@ const DEPLOYMENT_DETAILS_DEVICE_REQUEST_DEPLOYMENTS_FRAGMENT = graphql`
 
 type Deployment = Deployment_getDeployment_Query$data["deployment"];
 
+type FileBindNode = DeploymentDetails_fileBinds$data["fileBinds"][number];
+
 type TreeNode = {
   id: string;
   name: string;
@@ -355,9 +385,10 @@ type TreeNode = {
   type?: "node" | "leaf";
   state?: string | null;
   isReady?: boolean | null;
+  fileBind?: FileBindNode;
   children?: TreeNode[];
-  label?: React.ReactNode;
-  value?: React.ReactNode;
+  label?: string;
+  value?: string | number;
   valueClassName?: string;
 };
 
@@ -368,6 +399,7 @@ const buildSubTree = (
   labelExtractor: (node: any) => string,
   intlLabels: { title: string; empty: string; unnamed: string },
   detailExtractor?: (node: any) => string | null,
+  fileBindExtractor?: (node: any) => FileBindNode | undefined,
 ): TreeNode => {
   const children: TreeNode[] =
     nodes.length > 0
@@ -378,6 +410,7 @@ const buildSubTree = (
           type: "leaf",
           state: n.state,
           isReady: n.isReady,
+          fileBind: fileBindExtractor ? fileBindExtractor(n) : undefined,
           children: [],
         }))
       : [
@@ -398,6 +431,164 @@ const buildSubTree = (
     children,
   };
 };
+type FileBindActionButtonProps = {
+  id: string;
+  icon: IconName;
+  label: string;
+  tooltip: string;
+  disabled?: boolean;
+  onClick: () => void;
+};
+
+const FileBindActionButton = ({
+  id,
+  icon,
+  label,
+  tooltip,
+  disabled = false,
+  onClick,
+}: FileBindActionButtonProps) => (
+  <OverlayTrigger
+    placement="top"
+    overlay={<Tooltip id={id}>{tooltip}</Tooltip>}
+  >
+    <span className="d-inline-flex">
+      <Button
+        type="button"
+        variant="transparent"
+        size="sm"
+        className="file-bind-action-btn"
+        aria-label={label}
+        disabled={disabled}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+      >
+        <Icon icon={icon} />
+      </Button>
+    </span>
+  </OverlayTrigger>
+);
+
+type FileBindNodeActionsProps = {
+  fileBind: FileBindNode;
+  canMoveFile: boolean;
+  isOnline: boolean;
+  onEditFileBind: (fileBind: EditableFileBind) => void;
+  children: React.ReactNode;
+};
+
+const FileBindNodeActions = ({
+  fileBind,
+  canMoveFile,
+  isOnline,
+  onEditFileBind,
+  children,
+}: FileBindNodeActionsProps) => {
+  const intl = useIntl();
+  const updateStatus = fileBind.latestUpdate?.status;
+  const isUpdating =
+    updateStatus === "DOWNLOADING" || updateStatus === "MOVING";
+  const hasUpdateFailed = updateStatus === "FAILED";
+  const canEdit = canMoveFile && fileBind.isReady === true;
+  const editDisabled = !isOnline || isUpdating;
+
+  const editDisabledReason = isUpdating
+    ? intl.formatMessage({
+        id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindUpdating",
+        defaultMessage: "An update is already in progress for this file bind.",
+      })
+    : !isOnline
+      ? intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindOffline",
+          defaultMessage: "Device is offline.",
+        })
+      : undefined;
+
+  const failedUpdateMessage =
+    fileBind.latestUpdate?.errorMessage ||
+    intl.formatMessage({
+      id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindUpdateFailedDefault",
+      defaultMessage: "The last file bind update failed.",
+    });
+
+  const editLabel = intl.formatMessage({
+    id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBind",
+    defaultMessage: "Edit",
+  });
+
+  return (
+    <>
+      {canEdit && (
+        <span className="file-bind-actions d-inline-flex align-items-center gap-1 flex-shrink-0">
+          <FileBindActionButton
+            id={`file-bind-edit-${fileBind.id}`}
+            icon="edit"
+            label={editLabel}
+            tooltip={editDisabledReason ?? editLabel}
+            disabled={editDisabled}
+            onClick={() =>
+              onEditFileBind({
+                id: fileBind.id,
+                fileName:
+                  fileBind.fileDownloadRequest?.fileName ??
+                  fileBind.deviceFile?.pathOnDevice ??
+                  fileBind.fileName,
+                fileMode: fileBind.fileMode,
+                userId: fileBind.userId,
+                groupId: fileBind.groupId,
+                fileMount: fileBind.fileMount,
+              })
+            }
+          />
+        </span>
+      )}
+
+      <span className="ms-auto d-inline-flex align-items-center gap-2 flex-shrink-0">
+        {isUpdating && (
+          <span className="d-inline-flex align-items-center gap-1 small text-primary text-nowrap">
+            <Spinner size="sm" />
+            {updateStatus === "DOWNLOADING" ? (
+              <FormattedMessage
+                id="components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloading"
+                defaultMessage="Downloading"
+              />
+            ) : (
+              <FormattedMessage
+                id="components.apps.deployments.deployment-details.DeploymentDetails.fileBindUpdating"
+                defaultMessage="Updating"
+              />
+            )}
+          </span>
+        )}
+
+        {hasUpdateFailed && (
+          <OverlayTrigger
+            placement="top"
+            overlay={
+              <Tooltip id={`file-bind-error-${fileBind.id}`}>
+                {failedUpdateMessage}
+              </Tooltip>
+            }
+          >
+            <span
+              className="d-inline-flex align-items-center text-danger"
+              role="status"
+              aria-label={failedUpdateMessage}
+              title={failedUpdateMessage}
+            >
+              <Icon icon="warning" />
+            </span>
+          </OverlayTrigger>
+        )}
+
+        {children}
+      </span>
+    </>
+  );
+};
+
 interface ContainerDeploymentItemProps {
   index: number;
   containerFragmentKey: DeploymentDetails_networkDeployments$key &
@@ -413,55 +604,49 @@ interface ContainerDeploymentItemProps {
   containerState: string;
   isReady: boolean | null;
   containerName?: string | null;
+  canMoveFile: boolean;
+  isOnline: boolean;
+  onEditFileBind: (fileBind: EditableFileBind) => void;
 }
 
 const STATUS_STYLE = "font-monospace fw-bold text-uppercase small";
 
-const getHealthStatus = (status?: string | null) => {
+const getHealthStatus = (
+  status: string | null | undefined,
+  intl: IntlShape,
+) => {
   switch (status?.toLowerCase()) {
     case "healthy":
       return {
-        value: (
-          <FormattedMessage
-            id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.healthy"
-            defaultMessage="Healthy"
-          />
-        ),
-        text: "Healthy",
+        value: intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.healthy",
+          defaultMessage: "Healthy",
+        }),
         className: `${STATUS_STYLE} text-success`,
       };
     case "unhealthy":
       return {
-        value: (
-          <FormattedMessage
-            id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.unhealthy"
-            defaultMessage="Unhealthy"
-          />
-        ),
-        text: "Unhealthy",
+        value: intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.unhealthy",
+          defaultMessage: "Unhealthy",
+        }),
         className: `${STATUS_STYLE} text-danger`,
       };
     case "starting":
       return {
-        value: (
-          <FormattedMessage
-            id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.starting"
-            defaultMessage="Starting"
-          />
-        ),
-        text: "Starting",
+        value: intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.starting",
+          defaultMessage: "Starting",
+        }),
         className: `${STATUS_STYLE} text-warning`,
       };
     case "none":
     default:
       return {
-        value: (
-          <FormattedMessage
-            id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.notReported"
-            defaultMessage="Not reported"
-          />
-        ),
-        text: "Not reported",
+        value: intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.notReported",
+          defaultMessage: "Not reported",
+        }),
         className: `${STATUS_STYLE} text-body-tertiary`,
       };
   }
@@ -474,6 +659,9 @@ const ContainerDeploymentItem = ({
   containerState,
   isReady,
   containerName,
+  canMoveFile,
+  isOnline,
+  onEditFileBind,
 }: ContainerDeploymentItemProps) => {
   const intl = useIntl();
   const prefix = `container-${index}`;
@@ -676,6 +864,7 @@ const ContainerDeploymentItem = ({
         unnamed,
       },
       (fb) => fb.fileMount?.mountpoint ?? null,
+      (fb) => fb,
     );
 
     const envFilesSubTree = buildSubTree(
@@ -730,11 +919,41 @@ const ContainerDeploymentItem = ({
       children: [],
     };
 
-    const health = getHealthStatus(runtimeData?.healthStatus);
+    const health = getHealthStatus(runtimeData?.healthStatus, intl);
     const failedChecks = runtimeData?.healthFailedCount ?? 0;
     const exitCode = runtimeData?.exitCode ?? 0;
     const restartCount = runtimeData?.restartCount ?? 0;
     const oomKilled = runtimeData?.oomKilled === true;
+
+    const healthStatusLabel = intl.formatMessage({
+      id: "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus",
+      defaultMessage: "Health status",
+    });
+    const failedChecksLabel = intl.formatMessage({
+      id: "components.apps.deployments.deployment-details.DeploymentDetails.failedHealthChecks",
+      defaultMessage: "Failed health checks",
+    });
+    const exitCodeLabel = intl.formatMessage({
+      id: "components.apps.deployments.deployment-details.DeploymentDetails.exitCode",
+      defaultMessage: "Exit code",
+    });
+    const restartCountLabel = intl.formatMessage({
+      id: "components.apps.deployments.deployment-details.DeploymentDetails.restartCount",
+      defaultMessage: "Restart count",
+    });
+    const outOfMemoryLabel = intl.formatMessage({
+      id: "components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory",
+      defaultMessage: "Out of memory",
+    });
+    const outOfMemoryValue = oomKilled
+      ? intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory.yes",
+          defaultMessage: "Yes",
+        })
+      : intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory.no",
+          defaultMessage: "No",
+        });
 
     const runtimeSubTree: TreeNode = {
       id: `${prefix}-runtime-root`,
@@ -746,16 +965,8 @@ const ContainerDeploymentItem = ({
       children: [
         {
           id: `${prefix}-runtime-health-status`,
-          name: `${intl.formatMessage({
-            id: "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus",
-            defaultMessage: "Health status",
-          })}: ${health.text}`,
-          label: (
-            <FormattedMessage
-              id="components.apps.deployments.deployment-details.DeploymentDetails.healthStatus"
-              defaultMessage="Health status"
-            />
-          ),
+          name: `${healthStatusLabel}: ${health.value}`,
+          label: healthStatusLabel,
           value: health.value,
           valueClassName: health.className,
           type: "leaf",
@@ -763,16 +974,8 @@ const ContainerDeploymentItem = ({
         },
         {
           id: `${prefix}-runtime-failed-checks`,
-          name: `${intl.formatMessage({
-            id: "components.apps.deployments.deployment-details.DeploymentDetails.failedHealthChecks",
-            defaultMessage: "Failed health checks",
-          })}: ${failedChecks}`,
-          label: (
-            <FormattedMessage
-              id="components.apps.deployments.deployment-details.DeploymentDetails.failedHealthChecks"
-              defaultMessage="Failed health checks"
-            />
-          ),
+          name: `${failedChecksLabel}: ${failedChecks}`,
+          label: failedChecksLabel,
           value: failedChecks,
           valueClassName:
             failedChecks > 0 ? "text-danger" : "text-body-secondary",
@@ -781,16 +984,8 @@ const ContainerDeploymentItem = ({
         },
         {
           id: `${prefix}-runtime-exit-code`,
-          name: `${intl.formatMessage({
-            id: "components.apps.deployments.deployment-details.DeploymentDetails.exitCode",
-            defaultMessage: "Exit code",
-          })}: ${exitCode}`,
-          label: (
-            <FormattedMessage
-              id="components.apps.deployments.deployment-details.DeploymentDetails.exitCode"
-              defaultMessage="Exit code"
-            />
-          ),
+          name: `${exitCodeLabel}: ${exitCode}`,
+          label: exitCodeLabel,
           value: exitCode,
           valueClassName:
             exitCode !== 0 ? "text-danger" : "text-body-secondary",
@@ -799,16 +994,8 @@ const ContainerDeploymentItem = ({
         },
         {
           id: `${prefix}-runtime-restart-count`,
-          name: `${intl.formatMessage({
-            id: "components.apps.deployments.deployment-details.DeploymentDetails.restartCount",
-            defaultMessage: "Restart count",
-          })}: ${restartCount}`,
-          label: (
-            <FormattedMessage
-              id="components.apps.deployments.deployment-details.DeploymentDetails.restartCount"
-              defaultMessage="Restart count"
-            />
-          ),
+          name: `${restartCountLabel}: ${restartCount}`,
+          label: restartCountLabel,
           value: restartCount,
           valueClassName:
             restartCount === 0 ? "text-body-secondary" : undefined,
@@ -817,27 +1004,9 @@ const ContainerDeploymentItem = ({
         },
         {
           id: `${prefix}-runtime-oom-killed`,
-          name: `${intl.formatMessage({
-            id: "components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory",
-            defaultMessage: "Out of memory",
-          })}: ${oomKilled ? "Yes" : "No"}`,
-          label: (
-            <FormattedMessage
-              id="components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory"
-              defaultMessage="Out of memory"
-            />
-          ),
-          value: oomKilled ? (
-            <FormattedMessage
-              id="components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory.yes"
-              defaultMessage="Yes"
-            />
-          ) : (
-            <FormattedMessage
-              id="components.apps.deployments.deployment-details.DeploymentDetails.outOfMemory.no"
-              defaultMessage="No"
-            />
-          ),
+          name: `${outOfMemoryLabel}: ${outOfMemoryValue}`,
+          label: outOfMemoryLabel,
+          value: outOfMemoryValue,
           valueClassName: `${STATUS_STYLE} ${
             oomKilled ? "text-danger" : "text-body-tertiary"
           }`,
@@ -901,11 +1070,11 @@ const ContainerDeploymentItem = ({
   });
 
   useEffect(() => {
-    const openNodeAndChildren = (nodes: any[]) => {
+    const openNodeAndChildren = (nodes: TreeNode[]) => {
       if (!nodes) return;
 
       nodes.forEach((node) => {
-        handlers.setOpen(node.id, true);
+        handlers.setOpen(node.id, false);
         if (node.children && node.children.length > 0) {
           openNodeAndChildren(node.children);
         }
@@ -917,75 +1086,105 @@ const ContainerDeploymentItem = ({
     }
   }, [treeData, handlers]);
 
+  const activeFileBindUpdateIds = useMemo(
+    () =>
+      (fileBindsData?.fileBinds ?? [])
+        .filter(
+          (fb) =>
+            fb.latestUpdate?.status === "DOWNLOADING" ||
+            fb.latestUpdate?.status === "MOVING",
+        )
+        .map((fb) => fb.id),
+    [fileBindsData?.fileBinds],
+  );
+
   return (
-    <Tree
-      {...required}
-      {...handlers}
-      renderNode={({ node, onToggle }) => {
-        const {
-          state,
-          isReady,
-          name,
-          detail,
-          type,
-          label,
-          value,
-          valueClassName,
-        } = node.data ?? {};
-        const isNode = type === "node";
+    <>
+      {activeFileBindUpdateIds.map((fileBindId) => (
+        <FileBindUpdateSubscriber key={fileBindId} fileBindId={fileBindId} />
+      ))}
 
-        return (
-          <div
-            className="d-flex align-items-center gap-2 py-1 px-1 w-100"
-            style={{ cursor: isNode ? "pointer" : "default" }}
-            onClick={(e) => isNode && onToggle(e)}
-          >
-            {isNode && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  transition: "transform 0.2s ease-in-out",
-                  transform: node.isOpened()
-                    ? "rotate(0deg)"
-                    : "rotate(-90deg)",
-                }}
-              >
-                <Icon icon="caretDown" />
-              </span>
-            )}
-            {label != null ? (
-              <div
-                className="d-flex align-items-center justify-content-between flex-grow-1"
-                style={{ minWidth: 0 }}
-                title={name}
-              >
-                <span className="text-truncate me-2">{label}</span>
+      <Tree
+        {...required}
+        {...handlers}
+        renderNode={({ node, onToggle }) => {
+          const {
+            state,
+            isReady: nodeIsReady,
+            name,
+            detail,
+            type,
+            label,
+            value,
+            valueClassName,
+            fileBind,
+          } = (node.data ?? {}) as Partial<TreeNode>;
+          const isNode = type === "node";
+
+          return (
+            <div
+              className={`d-flex align-items-center gap-2 py-1 px-1 w-100${fileBind ? " file-bind-row" : ""}`}
+              style={{ cursor: isNode ? "pointer" : "default" }}
+              onClick={(e) => isNode && onToggle(e)}
+            >
+              {isNode && (
                 <span
-                  className={`text-truncate flex-shrink-0 ${valueClassName ?? ""}`.trim()}
+                  style={{
+                    display: "inline-flex",
+                    transition: "transform 0.2s ease-in-out",
+                    transform: node.isOpened()
+                      ? "rotate(0deg)"
+                      : "rotate(-90deg)",
+                  }}
                 >
-                  {value}
+                  <Icon icon="caretDown" />
                 </span>
-              </div>
-            ) : (
-              <span
-                className={`flex-grow-1 text-truncate ${isNode ? "fw-bold" : ""}`}
-                style={{ minWidth: 0 }}
-                title={detail ? `${name}\n${detail}` : name}
-              >
-                <span className="d-block text-truncate">{name}</span>
-                {detail && (
-                  <span className="d-block text-truncate small text-body-secondary">
-                    {detail}
+              )}
+              {label != null ? (
+                <div
+                  className="d-flex align-items-center justify-content-between flex-grow-1"
+                  style={{ minWidth: 0 }}
+                  title={name}
+                >
+                  <span className="text-truncate me-2">{label}</span>
+                  <span
+                    className={`text-truncate flex-shrink-0 ${valueClassName ?? ""}`.trim()}
+                  >
+                    {value}
                   </span>
-                )}
-              </span>
-            )}
+                </div>
+              ) : (
+                <span
+                  className={`${fileBind ? "" : "flex-grow-1 "}text-truncate${isNode ? " fw-bold" : ""}`}
+                  style={{ minWidth: 0 }}
+                  title={detail ? `${name}\n${detail}` : name}
+                >
+                  <span className="d-block text-truncate">{name}</span>
+                  {detail && (
+                    <span className="d-block text-truncate small text-body-secondary">
+                      {detail}
+                    </span>
+                  )}
+                </span>
+              )}
 
-            <ResourceState state={state} isReady={isReady} />
-          </div>
-        );
-      }}
-    />
+              {fileBind ? (
+                <FileBindNodeActions
+                  fileBind={fileBind}
+                  canMoveFile={canMoveFile}
+                  isOnline={isOnline}
+                  onEditFileBind={onEditFileBind}
+                >
+                  <ResourceState state={state} isReady={nodeIsReady} />
+                </FileBindNodeActions>
+              ) : (
+                <ResourceState state={state} isReady={nodeIsReady} />
+              )}
+            </div>
+          );
+        }}
+      />
+    </>
   );
 };
 
@@ -1220,8 +1419,16 @@ const DeploymentDetails = ({
     }
   }, [activeUpgrade, storageKey]);
 
+  const deviceId = deploymentRef?.device?.id ?? "";
+  const isOnline = deploymentRef?.device?.online ?? false;
+  const canMoveFile =
+    deploymentRef?.device?.capabilities?.includes("FILE_TRANSFER_MOVE") ??
+    false;
+
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [editingFileBind, setEditingFileBind] =
+    useState<EditableFileBind | null>(null);
 
   const handleShowDeleteModal = useCallback(() => {
     setShowDeleteModal(true);
@@ -1331,13 +1538,13 @@ const DeploymentDetails = ({
             open={showUpgradeModal}
             onToggleModal={setShowUpgradeModal}
             deploymentId={deploymentRef.id}
-            deviceId={deploymentRef.device?.id ?? ""}
+            deviceId={deviceId}
             applicationId={applicationId}
             applicationName={applicationName}
             currentVersion={releaseVersion ?? ""}
             sourceReleaseId={sourceRelease?.id}
             systemModelName={deploymentRef.device?.systemModel?.name}
-            isOnline={deploymentRef.device?.online ?? false}
+            isOnline={isOnline}
             setErrorFeedback={setErrorFeedback}
             onUpgradeSuccess={handleUpgradeSuccess}
           />
@@ -1356,6 +1563,14 @@ const DeploymentDetails = ({
           onUpgradeComplete={handleUpgradeComplete}
           onUpgradeFailed={() => setIsUpgradeFailed(true)}
           onTargetNotFound={handleTargetNotFound}
+        />
+      )}
+      {editingFileBind && deviceId && (
+        <EditFileBindModal
+          fileBind={editingFileBind}
+          deviceId={deviceId}
+          onCancel={() => setEditingFileBind(null)}
+          onSuccess={() => setEditingFileBind(null)}
         />
       )}
       <div
@@ -1384,6 +1599,9 @@ const DeploymentDetails = ({
                     containerState={node.state || ""}
                     isReady={node.isReady}
                     containerName={node.container?.name}
+                    canMoveFile={canMoveFile}
+                    isOnline={isOnline}
+                    onEditFileBind={setEditingFileBind}
                   />
                 ))
               )}

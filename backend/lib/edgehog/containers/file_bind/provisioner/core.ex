@@ -144,7 +144,7 @@ defmodule Edgehog.Containers.FileBind.Provisioner.Core do
     container_deployment = Map.fetch!(file_bind, :container_deployment)
     tenant_id = tenant_id(tenant)
 
-    file_path = FileBindStorage.file_path(tenant_id, file_bind.id, file_bind.file_name)
+    file_path = FileBindStorage.file_path(tenant_id, file_bind.id, file_bind.storage_key)
 
     with {:ok, %{get_url: url}} <- FileBindStorage.read_presigned_url(file_path) do
       params =

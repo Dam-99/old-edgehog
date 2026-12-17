@@ -695,6 +695,15 @@
   "components.apps.deployments.deployment-details.DeploymentDetails.deviceRequests": {
     "defaultMessage": "Device Requests"
   },
+  "components.apps.deployments.deployment-details.DeploymentDetails.editFileBind": {
+    "defaultMessage": "Edit"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindOffline": {
+    "defaultMessage": "Device is offline."
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindUpdating": {
+    "defaultMessage": "An update is already in progress for this file bind."
+  },
   "components.apps.deployments.deployment-details.DeploymentDetails.envFiles": {
     "defaultMessage": "Env Files"
   },
@@ -703,6 +712,15 @@
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.failedHealthChecks": {
     "defaultMessage": "Failed health checks"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloading": {
+    "defaultMessage": "Downloading"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.fileBindUpdateFailedDefault": {
+    "defaultMessage": "The last file bind update failed."
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.fileBindUpdating": {
+    "defaultMessage": "Updating"
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.fileBinds": {
     "defaultMessage": "File Binds"
@@ -1056,6 +1074,24 @@
   },
   "components.apps.deployments.edit-deployment-campaign-modal.EditDeploymentCampaignModal.title": {
     "defaultMessage": "Edit Deployment Campaign"
+  },
+  "components.apps.deployments.edit-file-bind-modal.EditFileBindModal.currentFile": {
+    "defaultMessage": "Current file: {fileName}"
+  },
+  "components.apps.deployments.edit-file-bind-modal.EditFileBindModal.missingSourceError": {
+    "defaultMessage": "Please upload a file or choose one from a repository."
+  },
+  "components.apps.deployments.edit-file-bind-modal.EditFileBindModal.title": {
+    "defaultMessage": "Edit File Bind"
+  },
+  "components.apps.deployments.edit-file-bind-modal.EditFileBindModal.updateError": {
+    "defaultMessage": "Could not update the file bind, please try again."
+  },
+  "components.apps.deployments.edit-file-bind-modal.EditFileBindModal.uploadFailedError": {
+    "defaultMessage": "Failed to upload replacement file (HTTP {status})."
+  },
+  "components.apps.deployments.edit-file-bind-modal.EditFileBindModal.uploadUrlError": {
+    "defaultMessage": "Failed to request an upload URL."
   },
   "components.apps.deployments.upgrade-deployment-modal.UpgradeDeploymentModal.cancelButton": {
     "defaultMessage": "Cancel",

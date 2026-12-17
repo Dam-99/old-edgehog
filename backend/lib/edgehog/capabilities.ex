@@ -276,6 +276,18 @@ defmodule Edgehog.Capabilities do
         minor: 1
       }
     ],
+    file_transfer_move: [
+      %Astarte.InterfaceID{
+        name: "io.edgehog.devicemanager.storage.MoveFile",
+        major: 0,
+        minor: 1
+      },
+      %Astarte.InterfaceID{
+        name: "io.edgehog.devicemanager.storage.Response",
+        major: 0,
+        minor: 2
+      }
+    ],
     hardware_info: [
       %Astarte.InterfaceID{
         name: "io.edgehog.devicemanager.HardwareInfo",

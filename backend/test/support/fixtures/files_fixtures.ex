@@ -27,6 +27,7 @@ defmodule Edgehog.FilesFixtures do
   alias Edgehog.Files.DeviceFile
   alias Edgehog.Files.FileDeleteRequest
   alias Edgehog.Files.FileDownloadRequest
+  alias Edgehog.Files.FileMoveRequest
 
   @doc """
   Generate a unique file name.
@@ -307,6 +308,28 @@ defmodule Edgehog.FilesFixtures do
       })
 
     FileDeleteRequest
+    |> Ash.Changeset.for_create(:create_fixture, params, tenant: tenant)
+    |> Ash.create!()
+  end
+
+  def file_move_request_fixture(opts \\ []) do
+    {tenant, opts} = Keyword.pop!(opts, :tenant)
+
+    {device_id, opts} =
+      Keyword.pop_lazy(opts, :device_id, fn ->
+        [tenant: tenant] |> Edgehog.DevicesFixtures.device_fixture() |> Map.fetch!(:id)
+      end)
+
+    params =
+      Enum.into(opts, %{
+        source_file_id: Ash.UUIDv7.generate(),
+        destination_file_id: Ash.UUIDv7.generate(),
+        force: true,
+        status: :pending,
+        device_id: device_id
+      })
+
+    FileMoveRequest
     |> Ash.Changeset.for_create(:create_fixture, params, tenant: tenant)
     |> Ash.create!()
   end

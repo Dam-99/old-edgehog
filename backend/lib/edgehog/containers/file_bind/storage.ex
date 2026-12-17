@@ -20,15 +20,16 @@
 
 defmodule Edgehog.Containers.FileBind.Storage do
   @moduledoc """
-  Storage helpers for target-less file binds.
+  Storage helpers for uploaded container file binds.
 
-  Objects live under `uploads/tenants/<tenant_id>/file_binds/<file_bind_id>/file`.
-  The object key intentionally does not depend on the file name, since the
-  name is only known when the upload is marked as uploaded, while the
-  presigned upload URL is read before that.
+  Legacy objects (where `storage_key` is `nil`) live under
+  `uploads/tenants/<tenant_id>/file_binds/<file_bind_id>/file`.
+  Versioned replacement uploads live under
+  `uploads/tenants/<tenant_id>/file_binds/<file_bind_id>/<storage_key>`.
 
-  Objects are kept after the file download request completes so redeploys can
-  reuse them. They are deleted when the file bind is destroyed.
+  Active objects are kept after the file download request completes so
+  redeploys can reuse them, and are deleted when replaced by a newer update
+  or when the file bind is destroyed.
   """
 
   @storage_module Application.compile_env(
@@ -37,8 +38,14 @@ defmodule Edgehog.Containers.FileBind.Storage do
                     Edgehog.Storage
                   )
 
-  def file_path(tenant_id, file_bind_id, _file_name \\ nil) do
+  def file_path(tenant_id, file_bind_id, storage_key \\ nil)
+
+  def file_path(tenant_id, file_bind_id, nil) do
     "uploads/tenants/#{tenant_id}/file_binds/#{file_bind_id}/file"
+  end
+
+  def file_path(tenant_id, file_bind_id, storage_key) do
+    "uploads/tenants/#{tenant_id}/file_binds/#{file_bind_id}/#{storage_key}"
   end
 
   def create_presigned_urls(file_path) do

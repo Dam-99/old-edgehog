@@ -30,6 +30,7 @@ import React, {
 import { FormattedMessage, useIntl } from "react-intl";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay/hooks";
 import {
+  Badge,
   Button,
   Card,
   Nav,
@@ -171,6 +172,9 @@ export type FileMountInputProps = {
   mountpoint: string;
   required?: boolean;
   deviceId?: string;
+  allowedModes?: MountMode[];
+  deferRepositoryDownload?: boolean;
+  showHeaderBadges?: boolean;
   defaultFileId?: string | null;
   defaultFileName?: string | null;
   defaultFileMode?: number | null;
@@ -326,6 +330,9 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
       mountpoint,
       required = false,
       deviceId,
+      allowedModes,
+      deferRepositoryDownload = false,
+      showHeaderBadges = true,
       defaultFileId,
       defaultFileName,
       defaultFileMode,
@@ -347,11 +354,28 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
     // device, instead of a concrete `fileDownloadRequestId`.
     const isDeviceScoped = !!deviceId;
 
+    const effectiveAllowedModes = useMemo<MountMode[]>(() => {
+      const defaultModes: MountMode[] = isDeviceScoped
+        ? ["device", "repository", "upload"]
+        : ["repository"];
+
+      if (!allowedModes || allowedModes.length === 0) {
+        return defaultModes;
+      }
+
+      const filtered = allowedModes.filter((candidate) =>
+        defaultModes.includes(candidate),
+      );
+      return filtered.length > 0 ? filtered : defaultModes;
+    }, [allowedModes, isDeviceScoped]);
+
     // ---------------------------------------------------------------------------
     // State
     // ---------------------------------------------------------------------------
 
-    const [selectedMode, setSelectedMode] = useState<MountMode>("device");
+    const [selectedMode, setSelectedMode] = useState<MountMode>(
+      () => effectiveAllowedModes[0],
+    );
     const [uploadSubTab, setUploadSubTab] = useState<UploadSubTab>("text");
 
     const [userSelectedDeviceFile, setUserSelectedDeviceFile] = useState<
@@ -430,7 +454,9 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
       onChangeRef.current = onChange;
     }, [onChange]);
 
-    const mode: MountMode = isDeviceScoped ? selectedMode : "repository";
+    const mode: MountMode = effectiveAllowedModes.includes(selectedMode)
+      ? selectedMode
+      : effectiveAllowedModes[0];
 
     // ---------------------------------------------------------------------------
     // Mutation
@@ -780,10 +806,10 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
             return null;
           }
 
-          // Without a device there is no request to create yet: hand back the
-          // repository file and let the backend resolve a download request per
-          // target.
-          if (!isDeviceScoped) {
+          // Without a device (or when repository download creation is deferred
+          // to the parent mutation, e.g. updateFileBind), hand back the
+          // repository file ID directly.
+          if (!isDeviceScoped || deferRepositoryDownload) {
             return {
               spec: {
                 fileMountId,
@@ -915,6 +941,7 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
         customFileName,
         defaultFileId,
         defaultFileName,
+        deferRepositoryDownload,
         fileMountId,
         intl,
         isDeviceScoped,
@@ -998,16 +1025,17 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
         if (selectedRepositoryFileId) {
           handleChange(
             {
-              spec: isDeviceScoped
-                ? {
-                    fileMountId,
-                    ...permissions,
-                  }
-                : {
-                    fileMountId,
-                    fileId: selectedRepositoryFileId,
-                    ...permissions,
-                  },
+              spec:
+                isDeviceScoped && !deferRepositoryDownload
+                  ? {
+                      fileMountId,
+                      ...permissions,
+                    }
+                  : {
+                      fileMountId,
+                      fileId: selectedRepositoryFileId,
+                      ...permissions,
+                    },
             },
             valid,
           );
@@ -1037,6 +1065,7 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
 
       handleChange(null, valid);
     }, [
+      deferRepositoryDownload,
       fileMountId,
       isDeviceScoped,
       isValid,
@@ -1070,29 +1099,33 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
         <Card.Header className="d-flex align-items-center justify-content-between py-2">
           <div>
             <strong>{mountpoint}</strong>{" "}
-            {required ? (
-              <span className="badge bg-danger ms-2">
-                <FormattedMessage
-                  id="components.apps.containers.file-mount-input.FileMountInput.requiredBadge"
-                  defaultMessage="Required"
-                />
-              </span>
-            ) : (
-              <span className="badge bg-secondary ms-2">
-                <FormattedMessage
-                  id="components.apps.containers.file-mount-input.FileMountInput.optionalBadge"
-                  defaultMessage="Optional"
-                />
-              </span>
-            )}
-            {defaultFileName && (
-              <span className="badge bg-dark-subtle text-dark ms-2">
-                <FormattedMessage
-                  id="components.apps.containers.file-mount-input.FileMountInput.defaultFileBadge"
-                  defaultMessage="Default: {name}"
-                  values={{ name: defaultFileName }}
-                />
-              </span>
+            {showHeaderBadges && (
+              <>
+                {required ? (
+                  <Badge bg="danger" className="ms-2">
+                    <FormattedMessage
+                      id="components.apps.containers.file-mount-input.FileMountInput.requiredBadge"
+                      defaultMessage="Required"
+                    />
+                  </Badge>
+                ) : (
+                  <Badge bg="secondary" className="ms-2">
+                    <FormattedMessage
+                      id="components.apps.containers.file-mount-input.FileMountInput.optionalBadge"
+                      defaultMessage="Optional"
+                    />
+                  </Badge>
+                )}
+                {defaultFileName && (
+                  <Badge bg="dark-subtle" text="dark" className="ms-2">
+                    <FormattedMessage
+                      id="components.apps.containers.file-mount-input.FileMountInput.defaultFileBadge"
+                      defaultMessage="Default: {name}"
+                      values={{ name: defaultFileName }}
+                    />
+                  </Badge>
+                )}
+              </>
             )}
           </div>
 
@@ -1106,45 +1139,56 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
             }}
             size="sm"
           >
-            {isDeviceScoped && (
-              <ToggleButton
-                id={`mode-device-${fileMountId}`}
-                value="device"
-                variant="outline-primary"
-                disabled={disabled || isLoading}
-              >
-                <FormattedMessage
-                  id="components.apps.containers.file-mount-input.FileMountInput.deviceMode"
-                  defaultMessage="Device File"
-                />
-              </ToggleButton>
-            )}
+            {effectiveAllowedModes.map((allowedMode) => {
+              if (allowedMode === "device") {
+                return (
+                  <ToggleButton
+                    key="device"
+                    id={`mode-device-${fileMountId}`}
+                    value="device"
+                    variant="outline-primary"
+                    disabled={disabled || isLoading}
+                  >
+                    <FormattedMessage
+                      id="components.apps.containers.file-mount-input.FileMountInput.deviceMode"
+                      defaultMessage="Device File"
+                    />
+                  </ToggleButton>
+                );
+              }
 
-            <ToggleButton
-              id={`mode-repository-${fileMountId}`}
-              value="repository"
-              variant="outline-primary"
-              disabled={disabled || isLoading}
-            >
-              <FormattedMessage
-                id="components.apps.containers.file-mount-input.FileMountInput.repositoryMode"
-                defaultMessage="Repository File"
-              />
-            </ToggleButton>
+              if (allowedMode === "repository") {
+                return (
+                  <ToggleButton
+                    key="repository"
+                    id={`mode-repository-${fileMountId}`}
+                    value="repository"
+                    variant="outline-primary"
+                    disabled={disabled || isLoading}
+                  >
+                    <FormattedMessage
+                      id="components.apps.containers.file-mount-input.FileMountInput.repositoryMode"
+                      defaultMessage="Repository File"
+                    />
+                  </ToggleButton>
+                );
+              }
 
-            {isDeviceScoped && (
-              <ToggleButton
-                id={`mode-upload-${fileMountId}`}
-                value="upload"
-                variant="outline-primary"
-                disabled={disabled || isLoading}
-              >
-                <FormattedMessage
-                  id="components.apps.containers.file-mount-input.FileMountInput.uploadMode"
-                  defaultMessage="Upload"
-                />
-              </ToggleButton>
-            )}
+              return (
+                <ToggleButton
+                  key="upload"
+                  id={`mode-upload-${fileMountId}`}
+                  value="upload"
+                  variant="outline-primary"
+                  disabled={disabled || isLoading}
+                >
+                  <FormattedMessage
+                    id="components.apps.containers.file-mount-input.FileMountInput.uploadMode"
+                    defaultMessage="Upload"
+                  />
+                </ToggleButton>
+              );
+            })}
           </ToggleButtonGroup>
         </Card.Header>
 
@@ -1328,9 +1372,13 @@ const FileMountInput = forwardRef<FileMountInputRef, FileMountInputProps>(
                     />
                   </span>
                   {overrideFileMode !== undefined ? (
-                    <span className="badge bg-light text-dark border font-monospace">
+                    <Badge
+                      bg="light"
+                      text="dark"
+                      className="border font-monospace"
+                    >
                       {modeToOctal(overrideFileMode)}
-                    </span>
+                    </Badge>
                   ) : (
                     <span className="text-muted small fst-italic">
                       <FormattedMessage

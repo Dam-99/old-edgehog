@@ -29,6 +29,7 @@ defmodule Edgehog.Containers.FileBind do
   alias Edgehog.Containers.FileBind.Calculations
   alias Edgehog.Containers.FileBind.Changes
   alias Edgehog.Containers.FileBind.Types
+  alias Edgehog.Containers.FileBind.Validations
 
   audit_log do
     action_types [:update]
@@ -41,6 +42,15 @@ defmodule Edgehog.Containers.FileBind do
 
   actions do
     defaults [:read]
+
+    read :with_objects do
+      filter expr(
+               uploaded or
+                 exists(updates, status in [:downloading, :moving] and not is_nil(storage_key))
+             )
+
+      prepare build(load: [:active_update_storage_keys])
+    end
 
     create :create do
       primary? true
@@ -68,8 +78,12 @@ defmodule Edgehog.Containers.FileBind do
     create :create_fixture do
       accept [
         :container_deployment_id,
+        :device_id,
+        :file_mount_id,
         :file_download_request_id,
         :device_file_id,
+        :target_file_id,
+        :storage_key,
         :file_name,
         :file_mode,
         :user_id,
@@ -108,8 +122,69 @@ defmodule Edgehog.Containers.FileBind do
       accept [:file_download_request_id]
     end
 
+    update :update_file do
+      description """
+      Initiates an asynchronous in-place replacement of the file (and optionally
+      POSIX permissions) backing a provisioned container file bind.
+      """
+
+      require_atomic? false
+
+      argument :file_id, :uuid
+
+      argument :storage_key, :uuid_v7 do
+        constraints strict?: true
+      end
+
+      argument :file_name, :string
+
+      argument :uncompressed_file_size_bytes, :integer do
+        constraints min: 0
+      end
+
+      argument :digest, :string
+      argument :encoding, :string, default: ""
+      argument :file_mode, :integer
+      argument :user_id, :integer
+      argument :group_id, :integer
+
+      validate data_one_of(:state, [:available, :unavailable]),
+        message: "file bind must be provisioned on the device before it can be updated"
+
+      validate Validations.ValidUpdateSource, only_when_valid?: true
+      validate Validations.DeviceSupportsFileMove, only_when_valid?: true
+
+      change Changes.InitiateFileUpdate, only_when_valid?: true
+    end
+
+    update :apply_file_update do
+      description """
+      Applies replacement file metadata and permissions to a file bind once the
+      device-side move succeeds, preserving immutable `target_file_id` and `state`.
+      """
+
+      require_atomic? false
+
+      accept [
+        :file_download_request_id,
+        :file_name,
+        :uncompressed_file_size_bytes,
+        :digest,
+        :encoding,
+        :uploaded,
+        :storage_key,
+        :file_mode,
+        :user_id,
+        :group_id
+      ]
+
+      change set_context(%{warn_on_transaction_hooks?: false})
+      change set_attribute(:device_file_id, nil)
+    end
+
     destroy :destroy do
       require_atomic? false
+      change load(:active_update_storage_keys)
       change Changes.HandleFileBindDeletion
     end
 
@@ -213,6 +288,18 @@ defmodule Edgehog.Containers.FileBind do
       allow_nil? true
     end
 
+    attribute :target_file_id, :string do
+      description "Immutable storage file ID currently bound on the device."
+      public? false
+      allow_nil? true
+    end
+
+    attribute :storage_key, :uuid_v7 do
+      description "Versioned bucket object key for uploaded file binds (nil for legacy or repository-backed binds)."
+      public? false
+      allow_nil? true
+    end
+
     timestamps()
   end
 
@@ -241,13 +328,43 @@ defmodule Edgehog.Containers.FileBind do
       attribute_type :uuid_v7
       public? true
     end
+
+    has_many :updates, Edgehog.Containers.FileBind.Update do
+      destination_attribute :file_bind_id
+      sort inserted_at: :desc, id: :desc
+      public? true
+    end
+
+    has_one :latest_update, Edgehog.Containers.FileBind.Update do
+      destination_attribute :file_bind_id
+      sort inserted_at: :desc, id: :desc
+      from_many? true
+      public? true
+    end
   end
 
   calculations do
-    calculate :upload_url, :string, Calculations.GetUploadUrl do
+    calculate :upload_url, :string, {Calculations.GetUploadUrl, versioned?: false} do
       description "Presigned URL the client can use to upload the file for a target-less file bind."
       public? true
     end
+
+    calculate :replacement_upload,
+              Types.UploadUrl,
+              {Calculations.GetUploadUrl, versioned?: true} do
+      description "Presigned PUT URL and versioned storage key for replacing this file bind."
+      public? true
+    end
+
+    calculate :resolved_target_file_id,
+              :string,
+              expr(
+                cond do
+                  not is_nil(target_file_id) -> target_file_id
+                  not is_nil(file_download_request_id) -> type(file_download_request_id, :string)
+                  true -> device_file.file_id
+                end
+              )
 
     calculate :is_ready, :boolean, expr(state in [:available, :unavailable]) do
       public? true
@@ -261,6 +378,12 @@ defmodule Edgehog.Containers.FileBind do
                event_type: Types.Event} do
       description "Lifecycle events reported by the device for this file bind."
       public? true
+    end
+  end
+
+  aggregates do
+    list :active_update_storage_keys, :updates, :storage_key do
+      filter expr(status in [:downloading, :moving] and not is_nil(storage_key))
     end
   end
 
@@ -281,6 +404,8 @@ defmodule Edgehog.Containers.FileBind do
     publish :mark_as_unavailable, [[:id, "*"]]
     publish :mark_as_errored, [[:id, "*"]]
     publish :set_state, [[:id, "*"]]
+    publish :update_file, [[:id, "*"]]
+    publish :apply_file_update, [[:id, "*"]]
   end
 
   postgres do

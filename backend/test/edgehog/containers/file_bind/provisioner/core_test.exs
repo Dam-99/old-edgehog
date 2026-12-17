@@ -126,10 +126,44 @@ defmodule Edgehog.Containers.FileBind.Provisioner.CoreTest do
       expect(CreateBind, :send_bind, fn _client, _device_id, data ->
         assert data.id == file_bind.id
         assert data.deploymentId == deployment.id
-        assert data.targetId == device_file.id
+        assert data.targetId == device_file.file_id
         assert data.targetType == "storage"
         assert data.mountpoint == "/etc/app.conf"
 
+        :ok
+      end)
+
+      assert :ok == Core.send_to_device(file_bind, tenant: tenant, deployment: deployment)
+    end
+
+    test "send_to_device/2 prefers immutable target_file_id over file_download_request_id",
+         context do
+      %{tenant: tenant, device: device, deployment: deployment, file_mount: file_mount} =
+        context
+
+      container_deployment = container_deployment_fixture(tenant: tenant, device_id: device.id)
+      file_request = manual_file_download_request_fixture(tenant: tenant, device_id: device.id)
+      original_target_id = Ash.UUIDv7.generate()
+
+      file_bind =
+        Edgehog.Containers.FileBind
+        |> Ash.Changeset.for_create(
+          :create_fixture,
+          %{
+            container_deployment_id: container_deployment.id,
+            device_id: device.id,
+            file_mount_id: file_mount.id,
+            file_download_request_id: file_request.id,
+            target_file_id: original_target_id,
+            state: :created
+          },
+          tenant: tenant
+        )
+        |> Ash.create!()
+
+      expect(CreateBind, :send_bind, fn _client, _device_id, data ->
+        assert data.id == file_bind.id
+        assert data.targetId == original_target_id
         :ok
       end)
 

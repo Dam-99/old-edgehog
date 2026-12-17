@@ -86,6 +86,7 @@ const GET_DEPLOYMENT_QUERY = graphql`
         id
         name
         online
+        capabilities
         systemModel {
           id
           name
@@ -133,7 +134,9 @@ const DEPLOYMENT_UPDATED_SUBSCRIPTION = graphql`
         state
         isReady
         device {
+          id
           name
+          capabilities
         }
         release {
           id

@@ -809,6 +809,7 @@ defmodule EdgehogWeb.Schema.Query.DeviceTest do
         "FILE_TRANSFER_STORAGE",
         "FILE_TRANSFER_READ",
         "FILE_TRANSFER_DELETE",
+        "FILE_TRANSFER_MOVE",
         "GEOLOCATION",
         "HARDWARE_INFO",
         "IMAGE_POLICIES",

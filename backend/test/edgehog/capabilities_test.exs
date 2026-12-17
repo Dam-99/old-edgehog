@@ -80,9 +80,13 @@ defmodule Edgehog.CapabilitiesTest do
           major: 0,
           minor: 1
         },
-        "io.edgehog.devicemanager.storage.Response" => %InterfaceVersion{
+        "io.edgehog.devicemanager.storage.MoveFile" => %InterfaceVersion{
           major: 0,
           minor: 1
+        },
+        "io.edgehog.devicemanager.storage.Response" => %InterfaceVersion{
+          major: 0,
+          minor: 2
         },
         "io.edgehog.devicemanager.apps.AvailableContainers" => %InterfaceVersion{
           major: 0,
@@ -158,6 +162,7 @@ defmodule Edgehog.CapabilitiesTest do
         :file_transfer_storage,
         :file_transfer_read,
         :file_transfer_delete,
+        :file_transfer_move,
         :geolocation,
         :hardware_info,
         :led_behaviors,
@@ -371,6 +376,43 @@ defmodule Edgehog.CapabilitiesTest do
       device_capabilities = Capabilities.from_introspection(device_introspection)
 
       assert Enum.sort(expected_capabilities) == Enum.sort(device_capabilities)
+    end
+
+    test "returns file_transfer_move capability when MoveFile v0.1 and Response v0.2 are present" do
+      device_introspection = %{
+        "io.edgehog.devicemanager.storage.MoveFile" => %InterfaceVersion{
+          major: 0,
+          minor: 1
+        },
+        "io.edgehog.devicemanager.storage.Response" => %InterfaceVersion{
+          major: 0,
+          minor: 2
+        }
+      }
+
+      expected_capabilities = [
+        :file_transfer_move,
+        :geolocation
+      ]
+
+      device_capabilities = Capabilities.from_introspection(device_introspection)
+
+      assert Enum.sort(expected_capabilities) == Enum.sort(device_capabilities)
+    end
+
+    test "does not return file_transfer_move capability when Response minor is below 2" do
+      device_introspection = %{
+        "io.edgehog.devicemanager.storage.MoveFile" => %InterfaceVersion{
+          major: 0,
+          minor: 1
+        },
+        "io.edgehog.devicemanager.storage.Response" => %InterfaceVersion{
+          major: 0,
+          minor: 1
+        }
+      }
+
+      refute :file_transfer_move in Capabilities.from_introspection(device_introspection)
     end
 
     test "does not return file transfer capabilities when interfaces are missing" do

@@ -280,6 +280,8 @@ defmodule Edgehog.Files.FileDownloadRequest do
       change Changes.HandleEphemeralFileDeletion do
         where [attribute_equals(:manual?, true)]
       end
+
+      change Changes.DispatchPendingMoves
     end
 
     update :set_progress do
@@ -288,6 +290,22 @@ defmodule Edgehog.Files.FileDownloadRequest do
 
     update :set_status do
       accept [:status]
+    end
+
+    update :fail_pending_moves do
+      require_atomic? false
+      transaction? false
+
+      argument :response_messages, {:array, :string}, allow_nil?: false
+
+      validate data_one_of(:status, [:pending, :sent, :in_progress])
+
+      change cascade_update(:pending_move_requests,
+               action: :mark_as_failed,
+               copy_inputs: [:response_messages],
+               return_notifications?: true
+             ),
+             only_when_valid?: true
     end
   end
 
@@ -428,6 +446,11 @@ defmodule Edgehog.Files.FileDownloadRequest do
       """
 
       public? true
+    end
+
+    has_many :pending_move_requests, Edgehog.Files.FileMoveRequest do
+      destination_attribute :source_file_download_request_id
+      filter expr(status == :pending)
     end
   end
 

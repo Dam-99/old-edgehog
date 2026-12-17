@@ -27,6 +27,7 @@ defmodule Edgehog.Files.FileDownloadRequest.Provisioner.Audit do
   use Edgehog.Provisioner.Audit
 
   alias Edgehog.Audit.AuditService
+  alias Edgehog.Files
   alias Edgehog.Files.FileDownloadRequest.Provisioner.Core
   alias Edgehog.Files.Telemetry
 
@@ -92,5 +93,26 @@ defmodule Edgehog.Files.FileDownloadRequest.Provisioner.Audit do
     )
 
     Telemetry.file_download_request_failed(resource, context, started_at, retries, reason)
+
+    with {:ok, %{status: status} = fresh_fdr} when status not in [:completed, :failed] <-
+           Files.fetch_file_download_request(resource.id, tenant: tenant) do
+      _ =
+        Files.fail_file_download_pending_moves(
+          fresh_fdr,
+          %{response_messages: [format_reason(reason)]},
+          tenant: tenant
+        )
+    end
   end
+
+  defp format_reason(:device_offline), do: "File download provisioning failed: device is offline"
+  defp format_reason(:timeout_hit), do: "File download provisioning failed: operation timed out"
+
+  defp format_reason(:max_retries),
+    do: "File download provisioning failed: maximum retries exceeded"
+
+  defp format_reason(:unsolvable_api_error),
+    do: "File download provisioning failed: unrecoverable Astarte API error"
+
+  defp format_reason(reason), do: "File download provisioning failed: #{inspect(reason)}"
 end

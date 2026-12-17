@@ -349,6 +349,11 @@ defmodule Edgehog.Containers do
         description "Marks the file uploaded through the presigned upload URL as uploaded."
       end
 
+      update Edgehog.Containers.FileBind, :update_file_bind, :update_file do
+        description "Initiates an asynchronous in-place file replacement for a deployed container file bind."
+        relay_id_translations input: [file_id: :file]
+      end
+
       update Edgehog.Containers.EnvFile, :mark_env_file_as_uploaded, :mark_as_uploaded do
         description "Marks the file uploaded through the presigned upload URL as uploaded."
       end
@@ -583,12 +588,22 @@ defmodule Edgehog.Containers do
 
     resource Edgehog.Containers.FileBind do
       define :fetch_file_bind, action: :read, get_by: [:id]
+      define :list_file_binds_with_objects, action: :with_objects
       define :mark_file_bind_as_uploaded, action: :mark_as_uploaded
       define :mark_file_bind_as_sent, action: :mark_as_sent
       define :mark_file_bind_as_available, action: :mark_as_available
       define :mark_file_bind_as_unavailable, action: :mark_as_unavailable
       define :mark_file_bind_as_errored, action: :mark_as_errored, args: [:message]
+      define :update_file_bind, action: :update_file
+      define :apply_file_bind_update, action: :apply_file_update
       define :destroy_file_bind, action: :destroy
+    end
+
+    resource Edgehog.Containers.FileBind.Update do
+      define :create_file_bind_update, action: :create
+      define :mark_file_bind_update_as_moving, action: :mark_as_moving
+      define :complete_file_bind_update, action: :complete
+      define :fail_file_bind_update, action: :fail
     end
 
     resource Edgehog.Containers.EnvFile do

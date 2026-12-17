@@ -30,6 +30,7 @@ defmodule Edgehog.Files do
   alias Edgehog.Files.File
   alias Edgehog.Files.FileDeleteRequest
   alias Edgehog.Files.FileDownloadRequest
+  alias Edgehog.Files.FileMoveRequest
   alias Edgehog.Files.FileUploadRequest
   alias Edgehog.Files.Repository
 
@@ -94,8 +95,10 @@ defmodule Edgehog.Files do
       define :set_file_download_response, action: :set_response
       define :set_file_download_progress, action: :set_progress
       define :set_file_download_status, action: :set_status
+      define :create_managed_file_download_request, action: :managed
       define :create_file_bind_file_download_request, action: :from_file_bind
       define :create_env_file_file_download_request, action: :from_env_file
+      define :fail_file_download_pending_moves, action: :fail_pending_moves
     end
 
     resource FileUploadRequest do
@@ -111,6 +114,15 @@ defmodule Edgehog.Files do
       define :send_file_delete_request, args: [:file_delete_request]
       define :set_file_deletion_status, action: :set_status
       define :set_file_delete_response, action: :set_response
+    end
+
+    resource FileMoveRequest do
+      define :create_pending_file_move_request, action: :create_pending
+      define :fetch_file_move_request, action: :read, get_by: [:id]
+      define :send_file_move_request, args: [:file_move_request]
+      define :set_file_move_status, action: :set_status
+      define :set_file_move_response, action: :set_response
+      define :mark_file_move_request_as_failed, action: :mark_as_failed
     end
 
     resource DeviceFile do
