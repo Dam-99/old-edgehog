@@ -50,6 +50,7 @@ defmodule Edgehog.Application do
       Edgehog.PromEx,
       # Start the Ecto repository
       Edgehog.Repo,
+      Edgehog.ReleaseTasks,
       # Start the Telemetry supervisor
       EdgehogWeb.Telemetry,
       # Start the Oban supervisor
