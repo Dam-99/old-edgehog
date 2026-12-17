@@ -6492,6 +6492,19 @@ input ImageDeploymentFilterImageId {
   isNotDistinctFrom: ID
 }
 
+input ImageDeploymentFilterVerified {
+  isNil: Boolean
+  eq: Boolean
+  notEq: Boolean
+  in: [Boolean]
+  lessThan: Boolean
+  greaterThan: Boolean
+  lessThanOrEqual: Boolean
+  greaterThanOrEqual: Boolean
+  isDistinctFrom: Boolean
+  isNotDistinctFrom: Boolean
+}
+
 input ImageDeploymentFilterStatus {
   isNil: Boolean
   eq: String
@@ -6576,6 +6589,7 @@ input ImageDeploymentFilterInput {
   dockerImageId: ImageDeploymentFilterDockerImageId
   size: ImageDeploymentFilterSize
   status: ImageDeploymentFilterStatus
+  verified: ImageDeploymentFilterVerified
   imageId: ImageDeploymentFilterImageId
   image: ImageFilterInput
   isReady: ImageDeploymentFilterIsReady
@@ -6595,6 +6609,8 @@ type ImageDeployment {
   size: Int
 
   status: String
+
+  verified: Boolean
 
   imageId: ID
 
@@ -14992,6 +15008,9 @@ type ImageStatus {
 
   "Whether the image is pulled or not."
   pulled: Boolean
+
+  "Whether the image signature has been verified or not."
+  verified: Boolean
 
   "The status of the image."
   status: String
