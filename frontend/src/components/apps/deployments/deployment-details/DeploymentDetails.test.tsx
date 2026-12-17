@@ -128,6 +128,7 @@ type BuildDeploymentOptions = {
   online?: boolean;
   fileBindIsReady?: boolean;
   fileBindState?: "created" | "sent" | "available" | "unavailable" | "error";
+  imageVerified?: boolean | null;
   latestUpdate?: {
     id: string;
     status: "DOWNLOADING" | "MOVING" | "COMPLETED" | "FAILED";
@@ -155,6 +156,7 @@ const buildDeploymentPayload = ({
   online = true,
   fileBindIsReady = true,
   fileBindState,
+  imageVerified = null,
   latestUpdate = null,
   runtime,
 }: BuildDeploymentOptions = {}) => ({
@@ -208,6 +210,7 @@ const buildDeploymentPayload = ({
               id: "img-dep-1",
               state: "PULLED",
               isReady: true,
+              verified: imageVerified ?? null,
               image: { id: "img-1", reference: "nginx:latest" },
             },
             deviceRequestDeployments: { edges: [] },
@@ -511,6 +514,32 @@ describe("DeploymentDetails file bind editing", () => {
     expect(oomValue).toHaveClass("text-danger");
 
     expect(screen.getByText("v1.conf")).toBeVisible();
+  });
+
+  it("renders a Verified badge on the image node when verified is true", async () => {
+    await renderDetails({ imageVerified: true });
+
+    const badge = await screen.findByText("Verified");
+    expect(badge).toBeVisible();
+    expect(badge).toHaveClass("badge", "bg-success");
+    expect(screen.queryByText("Unverified")).not.toBeInTheDocument();
+  });
+
+  it("renders an Unverified badge on the image node when verified is false", async () => {
+    await renderDetails({ imageVerified: false });
+
+    const badge = await screen.findByText("Unverified");
+    expect(badge).toBeVisible();
+    expect(badge).toHaveClass("badge", "bg-warning", "text-dark");
+    expect(screen.queryByText("Verified")).not.toBeInTheDocument();
+  });
+
+  it("omits verification badge on the image node when verified is null", async () => {
+    await renderDetails({ imageVerified: null });
+
+    expect(screen.getByText("nginx:latest")).toBeVisible();
+    expect(screen.queryByText("Verified")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unverified")).not.toBeInTheDocument();
   });
 });
 

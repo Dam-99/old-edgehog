@@ -45,7 +45,10 @@ import {
 
 import type { Deployment_getDeployment_Query$data } from "@/api/__generated__/Deployment_getDeployment_Query.graphql";
 import type { DeploymentContainerDeploymentsPaginationQuery } from "@/api/__generated__/DeploymentContainerDeploymentsPaginationQuery.graphql";
-import type { DeploymentDetails_containerDeployments$key } from "@/api/__generated__/DeploymentDetails_containerDeployments.graphql";
+import type {
+  DeploymentDetails_containerDeployments$data,
+  DeploymentDetails_containerDeployments$key,
+} from "@/api/__generated__/DeploymentDetails_containerDeployments.graphql";
 import type { DeploymentDetails_deviceMappingDeployments$key } from "@/api/__generated__/DeploymentDetails_deviceMappingDeployments.graphql";
 import type { DeploymentDetails_deviceRequestDeployments$key } from "@/api/__generated__/DeploymentDetails_deviceRequestDeployments.graphql";
 import type { DeploymentDetails_downloadFileBind_Mutation } from "@/api/__generated__/DeploymentDetails_downloadFileBind_Mutation.graphql";
@@ -140,6 +143,7 @@ const DEPLOYMENT_DETAILS_CONTAINER_DEPLOYMENTS_FRAGMENT = graphql`
             id
             state
             isReady
+            verified
             image {
               id
               reference
@@ -418,6 +422,7 @@ type TreeNode = {
   type?: "node" | "leaf";
   state?: string | null;
   isReady?: boolean | null;
+  verified?: boolean | null;
   fileBind?: FileBindNode;
   children?: TreeNode[];
   label?: string;
@@ -746,6 +751,37 @@ const FileBindNodeActions = ({
     </>
   );
 };
+
+const ImageVerificationBadge = ({ verified }: { verified: boolean }) => (
+  <Badge
+    bg={verified ? "success" : "warning"}
+    text={verified ? undefined : "dark"}
+    className="flex-shrink-0"
+  >
+    {verified ? (
+      <FormattedMessage
+        id="components.apps.deployments.deployment-details.DeploymentDetails.imageVerified"
+        defaultMessage="Verified"
+      />
+    ) : (
+      <FormattedMessage
+        id="components.apps.deployments.deployment-details.DeploymentDetails.imageUnverified"
+        defaultMessage="Unverified"
+      />
+    )}
+  </Badge>
+);
+
+type ContainerDeploymentEdge = NonNullable<
+  NonNullable<
+    DeploymentDetails_containerDeployments$data["containerDeployments"]["edges"]
+  >[number]
+>;
+
+type ImageDeploymentNode = NonNullable<
+  ContainerDeploymentEdge["node"]
+>["imageDeployment"];
+
 interface ContainerDeploymentItemProps {
   index: number;
   containerFragmentKey: DeploymentDetails_networkDeployments$key &
@@ -757,7 +793,7 @@ interface ContainerDeploymentItemProps {
     DeploymentDetails_envFiles$key &
     DeploymentDetails_secretRefDeployments$key &
     DeploymentDetails_runtime$key;
-  imageDeployment: any;
+  imageDeployment: ImageDeploymentNode;
   containerState: string;
   isReady: boolean | null;
   containerName?: string | null;
@@ -1079,6 +1115,7 @@ const ContainerDeploymentItem = ({
       type: "leaf",
       state: imageDeployment?.state,
       isReady: imageDeployment?.isReady ?? null,
+      verified: imageDeployment?.verified ?? null,
       children: [],
     };
 
@@ -1274,6 +1311,7 @@ const ContainerDeploymentItem = ({
           const {
             state,
             isReady: nodeIsReady,
+            verified,
             name,
             detail,
             type,
@@ -1329,6 +1367,10 @@ const ContainerDeploymentItem = ({
                     </span>
                   )}
                 </span>
+              )}
+
+              {verified != null && (
+                <ImageVerificationBadge verified={verified} />
               )}
 
               {fileBind ? (

@@ -761,6 +761,12 @@
   "components.apps.deployments.deployment-details.DeploymentDetails.healthStatus.unhealthy": {
     "defaultMessage": "Unhealthy"
   },
+  "components.apps.deployments.deployment-details.DeploymentDetails.imageUnverified": {
+    "defaultMessage": "Unverified"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.imageVerified": {
+    "defaultMessage": "Verified"
+  },
   "components.apps.deployments.deployment-details.DeploymentDetails.networkOptions": {
     "defaultMessage": "Network Options"
   },
