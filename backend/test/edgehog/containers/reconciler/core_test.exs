@@ -127,6 +127,95 @@ defmodule Edgehog.Containers.Reconciler.CoreTest do
 
       assert :pulled = new_state
     end
+
+    test "updates verified when state matches and verified differs", %{
+      image_deployment: image_deployment,
+      tenant: tenant,
+      device: device
+    } do
+      image_deployment
+      |> Ash.Changeset.for_update(:set_state, %{state: :pulled})
+      |> Ash.update!(tenant: tenant)
+
+      device_id = device.device_id
+
+      for expected_verified <- [true, false, nil] do
+        expect(AvailableImages, :get, fn _client, ^device_id ->
+          {:ok,
+           [
+             %ImageStatus{
+               id: image_deployment.image_id,
+               pulled: true,
+               verified: expected_verified
+             }
+           ]}
+        end)
+
+        :ok = Reconciler.Core.reconcile_images(device, tenant)
+
+        updated =
+          Ash.get!(Edgehog.Containers.Image.Deployment, image_deployment.id, tenant: tenant)
+
+        assert updated.state == :pulled
+        assert updated.verified == expected_verified
+      end
+    end
+
+    test "reconciles both state and verified when both differ", %{
+      image_deployment: image_deployment,
+      tenant: tenant,
+      device: device
+    } do
+      device_id = device.device_id
+
+      expect(AvailableImages, :get, fn _client, ^device_id ->
+        {:ok,
+         [
+           %ImageStatus{
+             id: image_deployment.image_id,
+             pulled: true,
+             verified: true
+           }
+         ]}
+      end)
+
+      :ok = Reconciler.Core.reconcile_images(device, tenant)
+
+      updated = Ash.get!(Edgehog.Containers.Image.Deployment, image_deployment.id, tenant: tenant)
+      assert updated.state == :pulled
+      assert updated.verified == true
+    end
+
+    test "leaves verified untouched when already in sync", %{
+      image_deployment: image_deployment,
+      tenant: tenant,
+      device: device
+    } do
+      image_deployment =
+        image_deployment
+        |> Ash.Changeset.for_update(:update, %{state: :pulled, verified: true})
+        |> Ash.update!(tenant: tenant)
+
+      device_id = device.device_id
+
+      expect(AvailableImages, :get, fn _client, ^device_id ->
+        {:ok,
+         [
+           %ImageStatus{
+             id: image_deployment.image_id,
+             pulled: true,
+             verified: true
+           }
+         ]}
+      end)
+
+      :ok = Reconciler.Core.reconcile_images(device, tenant)
+
+      updated = Ash.get!(Edgehog.Containers.Image.Deployment, image_deployment.id, tenant: tenant)
+      assert updated.state == :pulled
+      assert updated.verified == true
+      assert updated.updated_at == image_deployment.updated_at
+    end
   end
 
   describe "reconcile_volumes/2" do

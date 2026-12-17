@@ -44,7 +44,7 @@ defmodule Edgehog.Containers.Image.Deployment do
       :read,
       :destroy,
       create: [:image_id, :device_id, :state],
-      update: [:status, :docker_image_id, :repo_tags, :repo_digests, :size]
+      update: [:state, :status, :docker_image_id, :repo_tags, :repo_digests, :size, :verified]
     ]
 
     create :deploy do
@@ -144,6 +144,10 @@ defmodule Edgehog.Containers.Image.Deployment do
     end
 
     attribute :status, :string do
+      public? true
+    end
+
+    attribute :verified, :boolean do
       public? true
     end
 

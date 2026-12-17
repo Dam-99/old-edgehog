@@ -76,6 +76,24 @@ defmodule Edgehog.Containers.Image.DeploymentTest do
       assert saved.size == 3_000_000_000
     end
 
+    test "updates image verification status from device", %{tenant: tenant} do
+      deployment = image_deployment_fixture(tenant: tenant)
+      assert deployment.verified == nil
+
+      Enum.reduce([true, false, nil], deployment, fn value, acc ->
+        assert {:ok, updated} =
+                 Containers.update_image_deployment(
+                   acc,
+                   %{verified: value},
+                   tenant: tenant
+                 )
+
+        saved = Ash.get!(Edgehog.Containers.Image.Deployment, deployment.id, tenant: tenant)
+        assert saved.verified == value
+        updated
+      end)
+    end
+
     test "updates image status from Astarte trigger", %{tenant: tenant} do
       device = device_fixture(tenant: tenant)
       deployment = image_deployment_fixture(tenant: tenant, device_id: device.id)
@@ -197,6 +215,38 @@ defmodule Edgehog.Containers.Image.DeploymentTest do
       assert {:ok, _} = AvailableImages.handle_event(unset_event, [], context)
       saved = Ash.get!(Edgehog.Containers.Image.Deployment, deployment.id, tenant: tenant)
       assert saved.status == nil
+    end
+
+    test "updates and clears image verified status from Astarte trigger", %{tenant: tenant} do
+      device = device_fixture(tenant: tenant)
+      deployment = image_deployment_fixture(tenant: tenant, device_id: device.id)
+
+      context = %{
+        tenant: tenant,
+        realm_id: device.realm_id,
+        device_id: device.device_id
+      }
+
+      for value <- [true, false, nil] do
+        event = %{path: "/#{deployment.image_id}/verified", value: value}
+        assert {:ok, _} = AvailableImages.handle_event(event, [], context)
+        saved = Ash.get!(Edgehog.Containers.Image.Deployment, deployment.id, tenant: tenant)
+        assert saved.verified == value
+      end
+    end
+
+    test "ignores unset verified property from Astarte trigger when image deployment is missing",
+         %{tenant: tenant} do
+      device = device_fixture(tenant: tenant)
+
+      event = %{path: "/#{Ash.UUID.generate()}/verified", value: nil}
+
+      assert :ok =
+               AvailableImages.handle_event(event, [], %{
+                 tenant: tenant,
+                 realm_id: device.realm_id,
+                 device_id: device.device_id
+               })
     end
 
     test "reuses unchanged image deployment across release deployments on the same device", %{

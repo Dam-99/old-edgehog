@@ -572,6 +572,42 @@ defmodule EdgehogWeb.Controllers.AstarteTriggerController.DeploymentUpdatesTest 
       assert updated_image_deployment.state == :unpulled
     end
 
+    test "AvailableImages verified updates and clears image verification status", context do
+      %{conn: conn, realm: realm, device: device, tenant: tenant} = context
+
+      release = release_fixture(containers: 1, tenant: tenant)
+
+      deployment =
+        [tenant: tenant, device_id: device.id, release_id: release.id, state: :stopped]
+        |> deployment_fixture()
+        |> Ash.load!(container_deployments: [:image_deployment])
+
+      [container_deployment] = deployment.container_deployments
+      image_deployment = container_deployment.image_deployment
+      path = Routes.astarte_trigger_path(conn, :process_event, tenant.slug)
+
+      for value <- [true, false, nil] do
+        event = %{
+          device_id: device.device_id,
+          event: %{
+            type: "incoming_data",
+            interface: "io.edgehog.devicemanager.apps.AvailableImages",
+            path: "/" <> image_deployment.image_id <> "/verified",
+            value: value
+          },
+          timestamp: DateTime.to_iso8601(DateTime.utc_now())
+        }
+
+        build_conn()
+        |> put_req_header("astarte-realm", realm.name)
+        |> post(path, event)
+        |> response(200)
+
+        updated = Ash.get!(Image.Deployment, image_deployment.id, tenant: tenant)
+        assert updated.verified == value
+      end
+    end
+
     test "AvailableImages with nil destroys image deployment when not referenced", context do
       %{conn: conn, realm: realm, device: device, tenant: tenant} = context
 

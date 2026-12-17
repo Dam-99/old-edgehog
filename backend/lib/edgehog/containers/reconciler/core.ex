@@ -169,19 +169,50 @@ defmodule Edgehog.Containers.Reconciler.Core do
       Containers.fetch_image_deployment(image_desc.id, device.id, tenant: tenant, load: :state)
 
     with {:ok, image_deployment} <- res,
-         :reconcile <- reconcile_image?(image_deployment.state, image_desc.pulled) do
-      Logger.warning(
-        "Reconciling image #{image_desc.id} on device #{device.device_id}." <>
-          "state #{inspect(image_deployment.state)} inconsistent with property in astarte: #{inspect(image_desc.pulled)}"
-      )
-
-      marking =
-        if image_desc.pulled,
-          do: Containers.mark_image_deployment_as_pulled(image_deployment),
-          else: Containers.mark_image_deployment_as_unpulled(image_deployment)
-
-      with {:ok, _} <- marking, do: :ok
+         {:ok, image_deployment} <-
+           reconcile_image_state(image_deployment, image_desc, device, tenant),
+         {:ok, _image_deployment} <-
+           reconcile_image_verified(image_deployment, image_desc, device, tenant) do
+      :ok
     end
+  end
+
+  defp reconcile_image_state(image_deployment, image_desc, device, tenant) do
+    case reconcile_image?(image_deployment.state, image_desc.pulled) do
+      :ok ->
+        {:ok, image_deployment}
+
+      :reconcile ->
+        Logger.warning(
+          "Reconciling image #{image_desc.id} on device #{device.device_id}." <>
+            "state #{inspect(image_deployment.state)} inconsistent with property in astarte: #{inspect(image_desc.pulled)}"
+        )
+
+        if image_desc.pulled,
+          do: Containers.mark_image_deployment_as_pulled(image_deployment, tenant: tenant),
+          else: Containers.mark_image_deployment_as_unpulled(image_deployment, tenant: tenant)
+    end
+  end
+
+  defp reconcile_image_verified(
+         %{verified: verified} = image_deployment,
+         %{verified: verified},
+         _device,
+         _tenant
+       ),
+       do: {:ok, image_deployment}
+
+  defp reconcile_image_verified(image_deployment, image_desc, device, tenant) do
+    Logger.warning(
+      "Reconciling image #{image_desc.id} on device #{device.device_id}." <>
+        "verified #{inspect(image_deployment.verified)} inconsistent with property in astarte: #{inspect(image_desc.verified)}"
+    )
+
+    Containers.update_image_deployment(
+      image_deployment,
+      %{verified: image_desc.verified},
+      tenant: tenant
+    )
   end
 
   defp reconcile_volume(volume_desc, device, tenant) do

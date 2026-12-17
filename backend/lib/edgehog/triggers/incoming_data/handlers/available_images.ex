@@ -40,6 +40,9 @@ defmodule Edgehog.Triggers.IncomingData.Handlers.AvailableImages do
       ["", image_id, "status"] ->
         update_image_deployment(image_id, device.id, %{status: event.value}, tenant)
 
+      ["", image_id, "verified"] ->
+        update_image_deployment(image_id, device.id, %{verified: event.value}, tenant)
+
       ["", image_id, "imageId"] ->
         update_image_deployment(image_id, device.id, %{docker_image_id: event.value}, tenant)
 

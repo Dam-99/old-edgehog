@@ -83,6 +83,7 @@ defmodule EdgehogWeb.Schema.Query.DeploymentTest do
                 imageDeployment {
                   state
                   isReady
+                  verified
                 }
                 networkDeployments {
                   edges {
@@ -129,6 +130,7 @@ defmodule EdgehogWeb.Schema.Query.DeploymentTest do
 
     assert container_deployment["imageDeployment"]["state"] == "created"
     refute container_deployment["imageDeployment"]["isReady"]
+    assert container_deployment["imageDeployment"]["verified"] == nil
 
     assert [network_deployment] = container_deployment["networkDeployments"]["edges"]
     network_deployment = network_deployment["node"]
@@ -149,6 +151,51 @@ defmodule EdgehogWeb.Schema.Query.DeploymentTest do
 
     assert device_mapping_deployment["state"] == "created"
     refute device_mapping_deployment["isReady"]
+  end
+
+  test "returns imageDeployment verified status when set", %{
+    tenant: tenant,
+    deployment: deployment
+  } do
+    [container_deployment] =
+      deployment
+      |> Ash.load!(container_deployments: [:image_deployment])
+      |> Map.fetch!(:container_deployments)
+
+    document = """
+      query($id:ID!) {
+        deployment(id:$id) {
+          containerDeployments {
+            edges {
+              node {
+                imageDeployment {
+                  verified
+                }
+              }
+            }
+          }
+        }
+      }
+    """
+
+    id = AshGraphql.Resource.encode_relay_id(deployment)
+
+    for value <- [true, false] do
+      {:ok, _} =
+        Edgehog.Containers.update_image_deployment(
+          container_deployment.image_deployment,
+          %{verified: value},
+          tenant: tenant
+        )
+
+      deployment_result =
+        [tenant: tenant, id: id, document: document]
+        |> get_deployment()
+        |> extract_result!()
+
+      assert [%{"node" => %{"imageDeployment" => %{"verified" => ^value}}}] =
+               deployment_result["containerDeployments"]["edges"]
+    end
   end
 
   test "can access file binds and their relationships through container deployments", %{
