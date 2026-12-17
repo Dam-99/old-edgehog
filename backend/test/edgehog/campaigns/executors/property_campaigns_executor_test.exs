@@ -218,14 +218,11 @@ defmodule Edgehog.Campaigns.Executors.PropertyCampaignsExecutorTest do
     assert_receive {:DOWN, ^ref1, :process, ^pid1, :normal}, 1000
     assert {:ok, _} = Containers.fetch_public_key(pk_keep.id, tenant: tenant)
 
-    # 2. Fleet-wide unset destroys in_deletion: true key
-    second_device = device_fixture(realm_id: realm.id, online: false, tenant: tenant)
+    # 2. Fleet-wide unset skips offline devices and destroys in_deletion: true key
+    _offline_device = device_fixture(realm_id: realm.id, online: false, tenant: tenant)
     pk_delete = public_key_fixture(tenant: tenant)
 
     pk_delete = Ash.Seed.update!(pk_delete, %{in_deletion: true}, tenant: tenant)
-
-    # Only keep one online device so the fleet campaign finishes with a single ack
-    Ash.destroy!(second_device, tenant: tenant)
 
     fleet_campaign = create_campaign!(tenant, :public_key_unset, %{public_key_id: pk_delete.id})
 
@@ -458,5 +455,60 @@ defmodule Edgehog.Campaigns.Executors.PropertyCampaignsExecutorTest do
     finished = Campaigns.fetch_campaign!(campaign.id, tenant: tenant)
     assert finished.status == :finished
     assert finished.outcome == :success
+  end
+
+  test "PublicKeyAdd.Executor completes without waiting when remaining idle device disconnects",
+       %{
+         tenant: tenant,
+         realm: realm,
+         device: device1
+       } do
+    device2 = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
+    public_key = public_key_fixture(tenant: tenant)
+
+    campaign =
+      create_campaign!(
+        tenant,
+        :public_key_add,
+        %{public_key_id: public_key.id},
+        max_in_progress_operations: 1
+      )
+
+    parent = self()
+
+    stub(AstartePublicKey, :set, fn _client, astarte_dev_id, _fp, _der ->
+      send(parent, {:key_sent, astarte_dev_id})
+      :ok
+    end)
+
+    {pid, ref} = start_executor!(PublicKeyAdd.Executor, tenant, campaign)
+    assert_receive {:key_sent, first_astarte_id}, 1000
+
+    first_device = if first_astarte_id == device1.device_id, do: device1, else: device2
+    second_device = if first_device.id == device1.id, do: device2, else: device1
+
+    assert wait_for_in_progress_target(pid, tenant, campaign.id, first_device.id).status ==
+             :in_progress
+
+    Ash.Seed.update!(second_device, %{online: false}, tenant: tenant)
+
+    Phoenix.PubSub.broadcast(
+      Edgehog.PubSub,
+      AvailablePublicKeys.topic(first_device.id, public_key.fingerprint),
+      {:public_key_status_updated, %{device_id: first_device.id, status: :present}}
+    )
+
+    assert_receive {:DOWN, ^ref, :process, ^pid, :normal}, 1000
+
+    finished = Campaigns.fetch_campaign!(campaign.id, tenant: tenant)
+    assert finished.status == :finished
+    assert finished.outcome == :success
+
+    second_target =
+      Campaigns.fetch_target_by_device_and_campaign!(second_device.id, campaign.id,
+        tenant: tenant
+      )
+
+    assert second_target.status == :idle
   end
 end

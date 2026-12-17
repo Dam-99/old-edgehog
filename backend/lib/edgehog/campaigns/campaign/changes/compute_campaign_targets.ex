@@ -114,7 +114,7 @@ defmodule Edgehog.Campaigns.Campaign.Changes.ComputeCampaignTargets do
   defp resolve_property_campaign_devices(changeset, tenant) do
     case Ash.Changeset.get_argument(changeset, :channel_id) do
       nil ->
-        {:ok, Devices.list_devices!(tenant: tenant)}
+        {:ok, Devices.list_online_devices!(tenant: tenant)}
 
       _channel_id ->
         with {:ok, channel} <- fetch_channel(changeset, tenant) do
@@ -122,6 +122,8 @@ defmodule Edgehog.Campaigns.Campaign.Changes.ComputeCampaignTargets do
             channel
             |> Ash.load!(:target_devices)
             |> Map.fetch!(:target_devices)
+            |> Ash.load!(:online, tenant: tenant)
+            |> Enum.filter(&(&1.online == true))
 
           {:ok, devices}
         end

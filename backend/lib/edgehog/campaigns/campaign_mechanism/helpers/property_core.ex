@@ -24,11 +24,22 @@ defmodule Edgehog.Campaigns.CampaignMechanism.Helpers.PropertyCore do
   campaigns (`PublicKey` and `ImagePolicy`).
   """
 
+  alias Edgehog.Campaigns
   alias Edgehog.Campaigns.CampaignMechanism.Helpers.Property
 
   @callback resource_key(mechanism :: struct()) :: String.t()
   @callback dispatch(mechanism :: struct(), device :: map(), tenant_id :: term()) ::
               {:ok, term()} | {:error, term()}
+
+  @doc """
+  Returns whether the campaign still has idle targets whose device is currently online.
+  """
+  @spec has_idle_targets?(term(), Ecto.UUID.t()) :: boolean()
+  def has_idle_targets?(tenant_id, campaign_id) do
+    campaign_id
+    |> Campaigns.fetch_campaign!(tenant: tenant_id, load: [:has_online_idle_targets])
+    |> Map.fetch!(:has_online_idle_targets)
+  end
 
   @doc """
   Builds the list of `Edgehog.PubSub` topics for a property campaign operation.
@@ -198,7 +209,8 @@ defmodule Edgehog.Campaigns.CampaignMechanism.Helpers.PropertyCore do
       defdelegate available_slots(mechanism, in_progress_count), to: Any
 
       @impl Edgehog.Campaigns.CampaignMechanism.Core
-      defdelegate has_idle_targets?(mechanism, tenant_id, campaign_id), to: Any
+      def has_idle_targets?(_mechanism, tenant_id, campaign_id),
+        do: PropertyCore.has_idle_targets?(tenant_id, campaign_id)
 
       @impl Edgehog.Campaigns.CampaignMechanism.Core
       defdelegate get_target!(mechanism, tenant_id, target_id), to: Any

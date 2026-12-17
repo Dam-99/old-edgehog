@@ -145,6 +145,21 @@ defmodule Edgehog.Campaigns.CampaignMechanism.PropertyMechanismsCoreTest do
       assert :ok = MechanismCore.retry_operation(mechanism, updated_target)
     end
 
+    test "has_idle_targets?/3 only considers idle targets with online devices", %{
+      tenant: tenant,
+      device: device
+    } do
+      public_key = public_key_fixture(tenant: tenant)
+      campaign = create_campaign!(tenant, :public_key_add, %{public_key_id: public_key.id})
+      mechanism = MechanismCore.get_mechanism(%PublicKeyAdd{}, campaign)
+
+      assert MechanismCore.has_idle_targets?(mechanism, tenant.tenant_id, campaign.id) == true
+
+      Ash.Seed.update!(device, %{online: false}, tenant: tenant)
+
+      assert MechanismCore.has_idle_targets?(mechanism, tenant.tenant_id, campaign.id) == false
+    end
+
     test "PublicKeyUnset do_operation unsets key and mark_campaign_as_successful! destroys in_deletion key",
          %{tenant: tenant, device: device} do
       public_key = public_key_fixture(tenant: tenant)

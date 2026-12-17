@@ -53,12 +53,13 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
   end
 
   describe "PublicKey auto-campaigns and in_deletion lifecycle" do
-    test "create starts a fleet-wide :public_key_add campaign targeting all devices", %{
+    test "create starts a fleet-wide :public_key_add campaign targeting only online devices", %{
       tenant: tenant,
       realm: realm
     } do
-      device1 = device_fixture(realm_id: realm.id, tenant: tenant)
-      device2 = device_fixture(realm_id: realm.id, tenant: tenant)
+      device1 = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
+      device2 = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
+      _offline_device = device_fixture(realm_id: realm.id, online: false, tenant: tenant)
 
       public_key = public_key_fixture(tenant: tenant)
 
@@ -77,7 +78,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
 
     test "update is blocked while active campaign exists, succeeds once finished without spawning a campaign",
          %{tenant: tenant, realm: realm} do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       public_key = public_key_fixture(tenant: tenant)
 
       assert {:error, error} =
@@ -116,9 +117,33 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
       assert Enum.any?(campaigns, &(&1.campaign_mechanism.type == :public_key_unset))
     end
 
+    test "delete with only offline devices spawns finished unset campaign and destroys key immediately",
+         %{tenant: tenant, realm: realm} do
+      _offline_device = device_fixture(realm_id: realm.id, online: false, tenant: tenant)
+      public_key = public_key_fixture(tenant: tenant)
+
+      assert [add_campaign] = list_campaigns(tenant)
+      assert add_campaign.status == :finished
+      assert add_campaign.outcome == :success
+      assert add_campaign.campaign_targets == []
+
+      assert {:ok, deleted} = Containers.delete_public_key(public_key, tenant: tenant)
+      assert deleted.in_deletion == true
+      assert {:error, _} = Containers.fetch_public_key(public_key.id, tenant: tenant)
+
+      unset_campaign =
+        tenant
+        |> list_campaigns()
+        |> Enum.find(&(&1.campaign_mechanism.type == :public_key_unset))
+
+      assert unset_campaign.status == :finished
+      assert unset_campaign.outcome == :success
+      assert unset_campaign.campaign_targets == []
+    end
+
     test "delete with devices marks in_deletion, spawns unset campaign, blocks update/delete/reference, and destroys on campaign completion",
          %{tenant: tenant, realm: realm} do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       public_key = public_key_fixture(tenant: tenant)
 
       # Blocked while add campaign is active
@@ -178,7 +203,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
 
     test "delete can be retried after a failed unset campaign, while update remains blocked on in_deletion",
          %{tenant: tenant, realm: realm} do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       public_key = public_key_fixture(tenant: tenant)
       finish_all_active_campaigns!(tenant)
 
@@ -224,7 +249,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
 
     test "device registration starts no campaign, upgrading a stub starts :public_key_add, and deleting a PEM-less stub starts :public_key_unset",
          %{tenant: tenant, realm: realm} do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
 
       pem = x509_certificate_pem_fixture()
       {:ok, fingerprint} = PublicKey.Fingerprint.from_pem(pem)
@@ -263,7 +288,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
   describe "ImagePolicy auto-campaigns and in_deletion lifecycle" do
     test "create and update spawn fleet-wide add and update campaigns with active-campaign guards",
          %{tenant: tenant, realm: realm} do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       public_key = public_key_fixture(tenant: tenant)
       finish_all_active_campaigns!(tenant)
 
@@ -317,7 +342,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
       tenant: tenant,
       realm: realm
     } do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       pk_deleting = public_key_fixture(tenant: tenant)
       policy = image_policy_fixture(tenant: tenant, type: :reject)
       finish_all_active_campaigns!(tenant)
@@ -338,7 +363,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
       tenant: tenant,
       realm: realm
     } do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       policy = image_policy_fixture(tenant: tenant, type: :reject)
       finish_all_active_campaigns!(tenant)
 
@@ -370,6 +395,30 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
       assert deleted.in_deletion == true
       assert {:error, _} = Containers.fetch_image_policy(policy.id, tenant: tenant)
     end
+
+    test "create and delete with only offline devices finish immediately and destroy the ImagePolicy",
+         %{tenant: tenant, realm: realm} do
+      _offline_device = device_fixture(realm_id: realm.id, online: false, tenant: tenant)
+      policy = image_policy_fixture(tenant: tenant, type: :reject)
+
+      assert [add_campaign] = list_campaigns(tenant)
+      assert add_campaign.status == :finished
+      assert add_campaign.outcome == :success
+      assert add_campaign.campaign_targets == []
+
+      assert {:ok, deleted} = Containers.delete_image_policy(policy, tenant: tenant)
+      assert deleted.in_deletion == true
+      assert {:error, _} = Containers.fetch_image_policy(policy.id, tenant: tenant)
+
+      unset_campaign =
+        tenant
+        |> list_campaigns()
+        |> Enum.find(&(&1.campaign_mechanism.type == :image_policy_unset))
+
+      assert unset_campaign.status == :finished
+      assert unset_campaign.outcome == :success
+      assert unset_campaign.campaign_targets == []
+    end
   end
 
   describe "GraphQL deletePublicKey and deleteImagePolicy with active fleet" do
@@ -377,7 +426,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
       tenant: tenant,
       realm: realm
     } do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       public_key = public_key_fixture(tenant: tenant)
       policy = image_policy_fixture(tenant: tenant, type: :reject)
       finish_all_active_campaigns!(tenant)
@@ -440,7 +489,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
            tenant: tenant,
            realm: realm
          } do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       pk_finished = public_key_fixture(tenant: tenant)
       policy_finished = image_policy_fixture(tenant: tenant, type: :reject)
       finish_all_active_campaigns!(tenant)
@@ -490,7 +539,7 @@ defmodule Edgehog.Containers.ImagePolicyAutoCampaignsTest do
 
     test "batch Ash.load!(:active_campaign_exists) and :has_active_campaign track idle and scheduled -> finished lifecycle",
          %{tenant: tenant, realm: realm} do
-      _device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
 
       pk_finished = public_key_fixture(tenant: tenant)
       pk_scheduled = public_key_fixture(tenant: tenant)

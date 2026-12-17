@@ -88,6 +88,11 @@ defmodule Edgehog.Devices.Device do
   actions do
     defaults [:read]
 
+    read :online do
+      description "Lists currently online devices."
+      filter expr(online == true)
+    end
+
     destroy :destroy do
       primary? true
       require_atomic? false

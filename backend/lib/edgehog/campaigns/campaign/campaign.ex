@@ -409,6 +409,12 @@ defmodule Edgehog.Campaigns.Campaign do
       public? true
       filter expr(status == :successful)
     end
+
+    exists :has_online_idle_targets, :campaign_targets do
+      description "Whether the campaign has any idle targets whose device is currently online."
+      public? false
+      filter expr(status == :idle and device.online == true)
+    end
   end
 
   pub_sub do

@@ -101,8 +101,9 @@ defmodule EdgehogWeb.Schema.Mutation.PropertyCampaignsTest do
     test "creates fleet-wide campaigns (without channelId) for all 5 property mechanisms and starts executors",
          %{tenant: tenant} do
       realm = realm_fixture(tenant: tenant)
-      device1 = device_fixture(realm_id: realm.id, tenant: tenant)
-      device2 = device_fixture(realm_id: realm.id, tenant: tenant)
+      device1 = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
+      device2 = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
+      _offline_device = device_fixture(realm_id: realm.id, online: false, tenant: tenant)
       public_key = public_key_fixture(tenant: tenant)
       policy = image_policy_fixture(tenant: tenant, type: :reject)
 
@@ -176,11 +177,16 @@ defmodule EdgehogWeb.Schema.Mutation.PropertyCampaignsTest do
       channel = channel_fixture(target_group_ids: [group.id], tenant: tenant)
 
       canary_device =
-        [realm_id: realm.id, tenant: tenant]
+        [realm_id: realm.id, online: true, tenant: tenant]
         |> device_fixture()
         |> add_tags(["canary"])
 
-      _other_device = device_fixture(realm_id: realm.id, tenant: tenant)
+      _offline_canary_device =
+        [realm_id: realm.id, online: false, tenant: tenant]
+        |> device_fixture()
+        |> add_tags(["canary"])
+
+      _other_device = device_fixture(realm_id: realm.id, online: true, tenant: tenant)
       public_key = public_key_fixture(tenant: tenant)
 
       channel_gid = AshGraphql.Resource.encode_relay_id(channel)
