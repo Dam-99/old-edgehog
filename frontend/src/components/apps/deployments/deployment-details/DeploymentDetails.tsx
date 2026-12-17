@@ -81,6 +81,7 @@ const DEPLOYMENT_DETAILS_CONTAINER_DEPLOYMENTS_FRAGMENT = graphql`
           state
           isReady
           container {
+            name
             image {
               reference
             }
@@ -411,6 +412,7 @@ interface ContainerDeploymentItemProps {
   imageDeployment: any;
   containerState: string;
   isReady: boolean | null;
+  containerName?: string | null;
 }
 
 const STATUS_STYLE = "font-monospace fw-bold text-uppercase small";
@@ -471,6 +473,7 @@ const ContainerDeploymentItem = ({
   imageDeployment,
   containerState,
   isReady,
+  containerName,
 }: ContainerDeploymentItemProps) => {
   const intl = useIntl();
   const prefix = `container-${index}`;
@@ -847,13 +850,15 @@ const ContainerDeploymentItem = ({
     return [
       {
         id: `${prefix}-root`,
-        name: intl.formatMessage(
-          {
-            id: "components.apps.deployments.deployment-details.DeploymentDetails.containerWithIndex",
-            defaultMessage: "Container {index}",
-          },
-          { index: index + 1 },
-        ),
+        name:
+          containerName ||
+          intl.formatMessage(
+            {
+              id: "components.apps.deployments.deployment-details.DeploymentDetails.containerWithIndex",
+              defaultMessage: "Container {index}",
+            },
+            { index: index + 1 },
+          ),
         type: "node",
         state: containerState,
         isReady,
@@ -887,6 +892,7 @@ const ContainerDeploymentItem = ({
     index,
     prefix,
     intl,
+    containerName,
   ]);
 
   const { required, handlers } = useTreeState({
@@ -1377,6 +1383,7 @@ const DeploymentDetails = ({
                     imageDeployment={node.imageDeployment}
                     containerState={node.state || ""}
                     isReady={node.isReady}
+                    containerName={node.container?.name}
                   />
                 ))
               )}
