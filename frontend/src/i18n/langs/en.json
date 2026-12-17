@@ -695,6 +695,12 @@
   "components.apps.deployments.deployment-details.DeploymentDetails.deviceRequests": {
     "defaultMessage": "Device Requests"
   },
+  "components.apps.deployments.deployment-details.DeploymentDetails.downloadFileBind": {
+    "defaultMessage": "Download"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.downloadFileBindUnavailable": {
+    "defaultMessage": "File bind is not available on the device."
+  },
   "components.apps.deployments.deployment-details.DeploymentDetails.editFileBind": {
     "defaultMessage": "Edit"
   },
@@ -712,6 +718,21 @@
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.failedHealthChecks": {
     "defaultMessage": "Failed health checks"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadFailedDefault": {
+    "defaultMessage": "Failed to download the file bind."
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadFailedWithCode": {
+    "defaultMessage": "File download failed (code {code})."
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadFailedWithCodeAndMessage": {
+    "defaultMessage": "File download failed (code {code}): {message}"
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadInProgress": {
+    "defaultMessage": "A download is already in progress for this file bind."
+  },
+  "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadProgress": {
+    "defaultMessage": "Downloading ({progress}%)"
   },
   "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloading": {
     "defaultMessage": "Downloading"

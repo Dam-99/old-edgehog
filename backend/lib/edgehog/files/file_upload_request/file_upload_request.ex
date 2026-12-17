@@ -31,6 +31,10 @@ defmodule Edgehog.Files.FileUploadRequest do
   alias Edgehog.Files.FileUploadRequest.ManualActions
   alias Edgehog.Files.FileUploadRequest.Status
 
+  audit_log do
+    actions [:from_file_bind]
+  end
+
   graphql do
     type :file_upload_request
 
@@ -85,6 +89,25 @@ defmodule Edgehog.Files.FileUploadRequest do
 
       change Changes.SetSource
       change Changes.SetUploadUrl
+      change Changes.SendFileUploadRequest
+    end
+
+    create :from_file_bind do
+      description """
+      Initiates a device-to-server storage upload request to download the file
+      currently bound on a container file bind.
+      """
+
+      accept []
+
+      argument :file_bind_id, :uuid_v7, allow_nil?: false
+
+      change set_attribute(:id, &Ash.UUIDv7.generate/0)
+      change set_attribute(:source_type, :storage)
+      change set_attribute(:progress_tracked, true)
+
+      change Changes.ExtractFileBindData, only_when_valid?: true
+      change Changes.SetUploadUrl, only_when_valid?: true
       change Changes.SendFileUploadRequest
     end
 

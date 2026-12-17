@@ -38,8 +38,8 @@ defmodule Edgehog.Files.FileUploadRequest.Changes.SetUploadUrl do
   def change(%Ash.Changeset{valid?: false} = changeset, _opts, _context), do: changeset
 
   @impl Change
-  def change(changeset, _opts, context) do
-    tenant_id = context.tenant.tenant_id
+  def change(changeset, _opts, _context) do
+    tenant_id = changeset.to_tenant
     file_upload_request_id = Ash.Changeset.get_attribute(changeset, :id)
 
     file_path =

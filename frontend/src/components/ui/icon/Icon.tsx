@@ -79,6 +79,7 @@ import {
   HardDriveDownload,
   Grid2x2Check,
   EllipsisVertical,
+  Download,
   Key,
   type LucideProps,
 } from "lucide-react";
@@ -145,6 +146,7 @@ const icons = {
   deployments: HardDriveDownload,
   columnVisibility: Grid2x2Check,
   details: EllipsisVertical,
+  download: Download,
 } as const;
 
 export type IconName = keyof typeof icons;

@@ -76,6 +76,10 @@ defmodule Edgehog.Files do
         relay_id_translations input: [device_id: :device, device_file_id: :device_file]
       end
 
+      create FileUploadRequest, :download_file_bind, :from_file_bind do
+        relay_id_translations input: [file_bind_id: :file_bind]
+      end
+
       create FileDeleteRequest, :create_file_delete_request, :send_request do
         relay_id_translations input: [
                                 device_id: :device,
@@ -102,6 +106,7 @@ defmodule Edgehog.Files do
     end
 
     resource FileUploadRequest do
+      define :download_file_bind, action: :from_file_bind, args: [:file_bind_id]
       define :fetch_file_upload_request, action: :read, get_by: [:id]
       define :set_file_upload_request_status, action: :update_status
       define :send_file_upload_request, args: [:file_upload_request]

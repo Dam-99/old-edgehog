@@ -39,12 +39,14 @@ defmodule Edgehog.Files.FileUploadRequest.ManualActions.SendFileUploadRequest do
                               )
 
   @impl Ash.Resource.Actions.Implementation
-  def run(input, _opts, %{tenant: tenant} = _context) do
+  def run(input, _opts, context) do
+    opts = Ash.Scope.to_opts(context)
+
     file_upload_request =
       Ash.load!(
         input.arguments.file_upload_request,
         [:url, device: [:device_id, :appengine_client]],
-        reuse_values?: true
+        Keyword.put(opts, :reuse_values?, true)
       )
 
     %{
@@ -87,9 +89,7 @@ defmodule Edgehog.Files.FileUploadRequest.ManualActions.SendFileUploadRequest do
         {:error, reason}
 
       result ->
-        Files.set_file_upload_request_status(file_upload_request, %{status: :sent},
-          tenant: tenant
-        )
+        Files.set_file_upload_request_status(file_upload_request, %{status: :sent}, opts)
 
         result
     end

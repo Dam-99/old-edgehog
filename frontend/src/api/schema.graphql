@@ -10771,6 +10771,19 @@ type file_upload_requests_result {
   updated: FileUploadRequest
 }
 
+"The result of the :download_file_bind mutation"
+type DownloadFileBindResult {
+  "The successful result of the mutation"
+  result: FileUploadRequest
+
+  "Any errors generated, if the mutation failed"
+  errors: [MutationError!]!
+}
+
+input DownloadFileBindInput {
+  fileBindId: ID!
+}
+
 "The result of the :create_file_upload_request mutation"
 type CreateFileUploadRequestResult {
   "The successful result of the mutation"
@@ -14301,6 +14314,12 @@ type RootMutationType {
   createFileUploadRequest(
     input: CreateFileUploadRequestInput!
   ): CreateFileUploadRequestResult
+
+  """
+  Initiates a device-to-server storage upload request to download the file
+  currently bound on a container file bind.
+  """
+  downloadFileBind(input: DownloadFileBindInput!): DownloadFileBindResult
 
   createFileDeleteRequest(
     input: CreateFileDeleteRequestInput!

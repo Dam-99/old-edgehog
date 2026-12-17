@@ -22,7 +22,7 @@
 
 import { Suspense } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { createMockEnvironment } from "relay-test-utils";
@@ -62,6 +62,11 @@ const TEST_QUERY = graphql`
         name
         online
         capabilities
+        fileTransferCapabilities {
+          deviceToServer {
+            storage
+          }
+        }
         systemModel {
           id
           name
@@ -119,8 +124,10 @@ const TestHarness = () => {
 
 type BuildDeploymentOptions = {
   capabilities?: string[];
+  deviceToServerStorage?: string[] | null;
   online?: boolean;
   fileBindIsReady?: boolean;
+  fileBindState?: "created" | "sent" | "available" | "unavailable" | "error";
   latestUpdate?: {
     id: string;
     status: "DOWNLOADING" | "MOVING" | "COMPLETED" | "FAILED";
@@ -139,9 +146,15 @@ type BuildDeploymentOptions = {
 };
 
 const buildDeploymentPayload = ({
-  capabilities = ["CONTAINER_MANAGEMENT", "FILE_TRANSFER_MOVE"],
+  capabilities = [
+    "CONTAINER_MANAGEMENT",
+    "FILE_TRANSFER_MOVE",
+    "FILE_TRANSFER_READ",
+  ],
+  deviceToServerStorage = ["HTTP"],
   online = true,
   fileBindIsReady = true,
+  fileBindState,
   latestUpdate = null,
   runtime,
 }: BuildDeploymentOptions = {}) => ({
@@ -154,6 +167,11 @@ const buildDeploymentPayload = ({
       name: "Device One",
       online,
       capabilities,
+      fileTransferCapabilities: {
+        deviceToServer: {
+          storage: deviceToServerStorage,
+        },
+      },
       systemModel: { id: "sm-1", name: "Model A" },
     },
     release: {
@@ -205,7 +223,8 @@ const buildDeploymentPayload = ({
                 fileMode: 0o644,
                 userId: 0,
                 groupId: 0,
-                state: fileBindIsReady ? "available" : "created",
+                state:
+                  fileBindState ?? (fileBindIsReady ? "available" : "created"),
                 isReady: fileBindIsReady,
                 fileMount: { id: "fm-1", mountpoint: "/etc/nginx/app.conf" },
                 fileDownloadRequest: { id: "fdr-1", fileName: "v1.conf" },
@@ -492,5 +511,320 @@ describe("DeploymentDetails file bind editing", () => {
     expect(oomValue).toHaveClass("text-danger");
 
     expect(screen.getByText("v1.conf")).toBeVisible();
+  });
+});
+
+describe("DeploymentDetails file bind downloading", () => {
+  it("shows inline Download button to the right of Edit with tooltip when device supports FILE_TRANSFER_READ", async () => {
+    await renderDetails();
+
+    const editButton = screen.getByRole("button", { name: "Edit" });
+    const downloadButton = screen.getByRole("button", { name: "Download" });
+
+    expect(downloadButton).toBeEnabled();
+    expect(downloadButton).toHaveClass("file-bind-action-btn");
+
+    // eslint-disable-next-line testing-library/no-node-access
+    const fileBindRow = downloadButton.closest(".file-bind-row");
+    expect(fileBindRow).not.toBeNull();
+    const resourceStateEl = within(fileBindRow as HTMLElement).getByText(
+      "available",
+    );
+
+    expect(
+      editButton.compareDocumentPosition(downloadButton) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      downloadButton.compareDocumentPosition(resourceStateEl) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await userEvent.hover(downloadButton);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Download");
+  });
+
+  it("shows Download button alone when device supports FILE_TRANSFER_READ without FILE_TRANSFER_MOVE", async () => {
+    await renderDetails({
+      capabilities: ["CONTAINER_MANAGEMENT", "FILE_TRANSFER_READ"],
+    });
+
+    const downloadButton = screen.getByRole("button", {
+      name: "Download",
+    });
+    expect(downloadButton).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "Edit" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides Download button when device lacks FILE_TRANSFER_READ or deviceToServer.storage", async () => {
+    await renderDetails({
+      capabilities: ["CONTAINER_MANAGEMENT", "FILE_TRANSFER_MOVE"],
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Edit" })).toBeVisible();
+    });
+    expect(
+      screen.queryByRole("button", { name: "Download" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    await renderDetails({
+      capabilities: ["CONTAINER_MANAGEMENT", "FILE_TRANSFER_READ"],
+      deviceToServerStorage: null,
+    });
+    expect(screen.getByText("v1.conf")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Download" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("disables Download button with tooltip when offline, unavailable, or updating", async () => {
+    await renderDetails({ online: false });
+    const offlineDownload = screen.getByRole("button", {
+      name: "Download",
+    });
+    expect(offlineDownload).toBeDisabled();
+    // eslint-disable-next-line testing-library/no-node-access
+    await userEvent.hover(offlineDownload.parentElement!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Device is offline.",
+    );
+
+    cleanup();
+    await renderDetails({
+      fileBindIsReady: true,
+      fileBindState: "unavailable",
+    });
+    const unavailableDownload = screen.getByRole("button", {
+      name: "Download",
+    });
+    expect(unavailableDownload).toBeDisabled();
+    // eslint-disable-next-line testing-library/no-node-access
+    await userEvent.hover(unavailableDownload.parentElement!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "File bind is not available on the device.",
+    );
+
+    cleanup();
+    await renderDetails({
+      latestUpdate: {
+        id: "upd-active",
+        status: "DOWNLOADING",
+        fileName: "v2.conf",
+        errorMessage: null,
+        insertedAt: "2026-11-26T00:00:00Z",
+        updatedAt: "2026-11-26T00:00:00Z",
+      },
+    });
+    const updatingDownload = screen.getByRole("button", {
+      name: "Download",
+    });
+    expect(updatingDownload).toBeDisabled();
+    // eslint-disable-next-line testing-library/no-node-access
+    await userEvent.hover(updatingDownload.parentElement!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "An update is already in progress for this file bind.",
+    );
+  });
+
+  it("invokes downloadFileBind, tracks live progress via FileBindDownloadSubscriber, and triggers browser download on completion", async () => {
+    const { relayEnvironment } = await renderDetails();
+
+    const downloadButton = screen.getByRole("button", {
+      name: "Download",
+    });
+    await userEvent.click(downloadButton);
+
+    const downloadMutation = await waitFor(() => {
+      const op = relayEnvironment.mock
+        .getAllOperations()
+        .find(
+          (o) =>
+            o.request.node.params.name ===
+            "DeploymentDetails_downloadFileBind_Mutation",
+        );
+      expect(op).toBeDefined();
+      return op!;
+    });
+
+    expect(downloadMutation.request.variables).toEqual({
+      input: { fileBindId: "fb-1" },
+    });
+
+    act(() => {
+      relayEnvironment.mock.resolve(downloadMutation, {
+        data: {
+          downloadFileBind: {
+            result: {
+              id: "fur-1",
+              status: "PENDING",
+              progressPercentage: null,
+              getPresignedUrl: null,
+              responseCode: null,
+              responseMessage: null,
+            },
+            errors: [],
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Downloading")).toBeVisible();
+    });
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+    expect(downloadButton).toBeDisabled();
+
+    // eslint-disable-next-line testing-library/no-node-access
+    await userEvent.hover(downloadButton.parentElement!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "A download is already in progress for this file bind.",
+    );
+
+    const downloadSub = await waitFor(() => {
+      const op = relayEnvironment.mock
+        .getAllOperations()
+        .find(
+          (o) =>
+            o.request.node.params.name ===
+            "FileBindDownloadSubscriber_fileUploadRequestsByDevice_Subscription",
+        );
+      expect(op).toBeDefined();
+      return op!;
+    });
+
+    act(() => {
+      relayEnvironment.mock.nextValue(downloadSub, {
+        data: {
+          fileUploadRequestsByDevice: {
+            updated: {
+              id: "fur-1",
+              status: "IN_PROGRESS",
+              progressPercentage: 45,
+              getPresignedUrl: null,
+              responseCode: null,
+              responseMessage: null,
+            },
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Downloading (45%)")).toBeVisible();
+    });
+
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+
+    try {
+      act(() => {
+        relayEnvironment.mock.nextValue(downloadSub, {
+          data: {
+            fileUploadRequestsByDevice: {
+              updated: {
+                id: "fur-1",
+                status: "COMPLETED",
+                progressPercentage: 100,
+                getPresignedUrl: "https://storage.test/get/v1.conf",
+                responseCode: 200,
+                responseMessage: null,
+              },
+            },
+          },
+        });
+      });
+
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      clickSpy.mockRestore();
+    }
+
+    expect(screen.queryByText("Downloading (45%)")).not.toBeInTheDocument();
+    expect(downloadButton).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
+  });
+
+  it("shows failed download tooltip with error message and keeps Download enabled for retry", async () => {
+    const { relayEnvironment } = await renderDetails();
+
+    const downloadButton = screen.getByRole("button", {
+      name: "Download",
+    });
+    await userEvent.click(downloadButton);
+
+    const downloadMutation = await waitFor(() => {
+      const op = relayEnvironment.mock
+        .getAllOperations()
+        .find(
+          (o) =>
+            o.request.node.params.name ===
+            "DeploymentDetails_downloadFileBind_Mutation",
+        );
+      expect(op).toBeDefined();
+      return op!;
+    });
+
+    act(() => {
+      relayEnvironment.mock.resolve(downloadMutation, {
+        data: {
+          downloadFileBind: {
+            result: {
+              id: "fur-err",
+              status: "PENDING",
+              progressPercentage: null,
+              getPresignedUrl: null,
+              responseCode: null,
+              responseMessage: null,
+            },
+            errors: [],
+          },
+        },
+      });
+    });
+
+    const downloadSub = await waitFor(() => {
+      const op = relayEnvironment.mock
+        .getAllOperations()
+        .find(
+          (o) =>
+            o.request.node.params.name ===
+            "FileBindDownloadSubscriber_fileUploadRequestsByDevice_Subscription",
+        );
+      expect(op).toBeDefined();
+      return op!;
+    });
+
+    act(() => {
+      relayEnvironment.mock.nextValue(downloadSub, {
+        data: {
+          fileUploadRequestsByDevice: {
+            updated: {
+              id: "fur-err",
+              status: "FAILED",
+              progressPercentage: null,
+              getPresignedUrl: null,
+              responseCode: 500,
+              responseMessage: "Read failed",
+            },
+          },
+        },
+      });
+    });
+
+    const failureBadge = await screen.findByRole("status", {
+      name: "File download failed (code 500): Read failed",
+    });
+    await waitFor(() => {
+      expect(failureBadge).toBeVisible();
+    });
+    expect(failureBadge).toHaveAttribute(
+      "title",
+      "File download failed (code 500): Read failed",
+    );
+    expect(downloadButton).toBeEnabled();
   });
 });

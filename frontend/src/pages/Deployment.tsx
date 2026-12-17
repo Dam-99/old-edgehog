@@ -87,6 +87,11 @@ const GET_DEPLOYMENT_QUERY = graphql`
         name
         online
         capabilities
+        fileTransferCapabilities {
+          deviceToServer {
+            storage
+          }
+        }
         systemModel {
           id
           name
@@ -137,6 +142,11 @@ const DEPLOYMENT_UPDATED_SUBSCRIPTION = graphql`
           id
           name
           capabilities
+          fileTransferCapabilities {
+            deviceToServer {
+              storage
+            }
+          }
         }
         release {
           id

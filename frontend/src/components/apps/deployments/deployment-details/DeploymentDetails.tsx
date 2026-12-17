@@ -16,7 +16,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Badge,
   Button,
@@ -31,6 +38,7 @@ import { FormattedMessage, useIntl, type IntlShape } from "react-intl";
 import {
   graphql,
   useFragment,
+  useMutation,
   usePaginationFragment,
   useSubscription,
 } from "react-relay";
@@ -40,6 +48,7 @@ import type { DeploymentContainerDeploymentsPaginationQuery } from "@/api/__gene
 import type { DeploymentDetails_containerDeployments$key } from "@/api/__generated__/DeploymentDetails_containerDeployments.graphql";
 import type { DeploymentDetails_deviceMappingDeployments$key } from "@/api/__generated__/DeploymentDetails_deviceMappingDeployments.graphql";
 import type { DeploymentDetails_deviceRequestDeployments$key } from "@/api/__generated__/DeploymentDetails_deviceRequestDeployments.graphql";
+import type { DeploymentDetails_downloadFileBind_Mutation } from "@/api/__generated__/DeploymentDetails_downloadFileBind_Mutation.graphql";
 import type { DeploymentDetails_events$key } from "@/api/__generated__/DeploymentDetails_events.graphql";
 import type {
   DeploymentDetails_fileBinds$data,
@@ -74,8 +83,32 @@ import { Link, Route } from "@/Navigation";
 import FullHeightCard from "@/components/ui/full-height-card/FullHeightCard";
 import UpgradeDeploymentModal from "@/components/apps/deployments/upgrade-deployment-modal/UpgradeDeploymentModal";
 import UpgradeProgressBanner from "@/components/apps/deployments/upgrade-progress-banner/UpgradeProgressBanner";
+import FileBindDownloadSubscriber, {
+  type FileUploadRequestUpdate,
+} from "./FileBindDownloadSubscriber";
 import FileBindUpdateSubscriber from "./FileBindUpdateSubscriber";
 import "./DeploymentDetails.scss";
+
+const DOWNLOAD_FILE_BIND_MUTATION = graphql`
+  mutation DeploymentDetails_downloadFileBind_Mutation(
+    $input: DownloadFileBindInput!
+  ) {
+    downloadFileBind(input: $input) {
+      result {
+        id
+        status
+        progressPercentage
+        getPresignedUrl
+        responseCode
+        responseMessage
+      }
+      errors {
+        fields
+        message
+      }
+    }
+  }
+`;
 
 /* eslint-disable relay/unused-fields */
 const DEPLOYMENT_DETAILS_EVENTS_FRAGMENT = graphql`
@@ -431,6 +464,48 @@ const buildSubTree = (
     children,
   };
 };
+type FileBindDownloadStatus =
+  "STARTING" | "PENDING" | "SENT" | "IN_PROGRESS" | "FAILED";
+
+type FileBindDownloadState = {
+  requestId: string | null;
+  fileName: string;
+  status: FileBindDownloadStatus;
+  progressPercentage: number | null;
+  errorMessage: string | null;
+};
+
+const isActiveDownloadStatus = (status: FileBindDownloadStatus): boolean =>
+  status === "STARTING" ||
+  status === "PENDING" ||
+  status === "SENT" ||
+  status === "IN_PROGRESS";
+
+const getBasename = (path?: string | null): string | null => {
+  if (!path) return null;
+  const trimmed = path.replace(/\/+$/, "");
+  const lastSegment = trimmed.split("/").pop();
+  return lastSegment || null;
+};
+
+const resolveDownloadFileName = (fileBind: FileBindNode): string =>
+  fileBind.fileDownloadRequest?.fileName ??
+  getBasename(fileBind.deviceFile?.pathOnDevice) ??
+  fileBind.fileName ??
+  getBasename(fileBind.fileMount?.mountpoint) ??
+  "file";
+
+const triggerBrowserDownload = (downloadUrl: string, fileName: string) => {
+  const anchor = document.createElement("a");
+  anchor.href = downloadUrl;
+  anchor.download = fileName;
+  anchor.target = "_blank";
+  anchor.rel = "noreferrer";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+};
+
 type FileBindActionButtonProps = {
   id: string;
   icon: IconName;
@@ -474,82 +549,165 @@ const FileBindActionButton = ({
 type FileBindNodeActionsProps = {
   fileBind: FileBindNode;
   canMoveFile: boolean;
+  canDownloadFile: boolean;
   isOnline: boolean;
+  activeDownload?: FileBindDownloadState;
   onEditFileBind: (fileBind: EditableFileBind) => void;
+  onDownloadFileBind: (fileBind: FileBindNode) => void;
   children: React.ReactNode;
 };
 
 const FileBindNodeActions = ({
   fileBind,
   canMoveFile,
+  canDownloadFile,
   isOnline,
+  activeDownload,
   onEditFileBind,
+  onDownloadFileBind,
   children,
 }: FileBindNodeActionsProps) => {
   const intl = useIntl();
   const updateStatus = fileBind.latestUpdate?.status;
   const isUpdating =
     updateStatus === "DOWNLOADING" || updateStatus === "MOVING";
+  const isDownloading = Boolean(
+    activeDownload && isActiveDownloadStatus(activeDownload.status),
+  );
   const hasUpdateFailed = updateStatus === "FAILED";
-  const canEdit = canMoveFile && fileBind.isReady === true;
-  const editDisabled = !isOnline || isUpdating;
+  const hasDownloadFailed = activeDownload?.status === "FAILED";
+  const showActions =
+    fileBind.isReady === true && (canMoveFile || canDownloadFile);
+
+  const isFileBindAvailable = fileBind.state.toLowerCase() === "available";
+  const editDisabled = !isOnline || isUpdating || isDownloading;
+  const downloadDisabled =
+    !isOnline || !isFileBindAvailable || isUpdating || isDownloading;
 
   const editDisabledReason = isUpdating
     ? intl.formatMessage({
         id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindUpdating",
         defaultMessage: "An update is already in progress for this file bind.",
       })
-    : !isOnline
+    : isDownloading
       ? intl.formatMessage({
-          id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindOffline",
-          defaultMessage: "Device is offline.",
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadInProgress",
+          defaultMessage:
+            "A download is already in progress for this file bind.",
         })
-      : undefined;
+      : !isOnline
+        ? intl.formatMessage({
+            id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindOffline",
+            defaultMessage: "Device is offline.",
+          })
+        : undefined;
 
-  const failedUpdateMessage =
-    fileBind.latestUpdate?.errorMessage ||
-    intl.formatMessage({
-      id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindUpdateFailedDefault",
-      defaultMessage: "The last file bind update failed.",
-    });
+  const downloadDisabledReason = isDownloading
+    ? intl.formatMessage({
+        id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadInProgress",
+        defaultMessage: "A download is already in progress for this file bind.",
+      })
+    : isUpdating
+      ? intl.formatMessage({
+          id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindUpdating",
+          defaultMessage:
+            "An update is already in progress for this file bind.",
+        })
+      : !isOnline
+        ? intl.formatMessage({
+            id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBindOffline",
+            defaultMessage: "Device is offline.",
+          })
+        : !isFileBindAvailable
+          ? intl.formatMessage({
+              id: "components.apps.deployments.deployment-details.DeploymentDetails.downloadFileBindUnavailable",
+              defaultMessage: "File bind is not available on the device.",
+            })
+          : undefined;
+
+  const failedMessage = hasDownloadFailed
+    ? activeDownload?.errorMessage ||
+      intl.formatMessage({
+        id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadFailedDefault",
+        defaultMessage: "Failed to download the file bind.",
+      })
+    : fileBind.latestUpdate?.errorMessage ||
+      intl.formatMessage({
+        id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindUpdateFailedDefault",
+        defaultMessage: "The last file bind update failed.",
+      });
+
+  const showFailure =
+    !isUpdating && !isDownloading && (hasDownloadFailed || hasUpdateFailed);
 
   const editLabel = intl.formatMessage({
     id: "components.apps.deployments.deployment-details.DeploymentDetails.editFileBind",
     defaultMessage: "Edit",
   });
 
+  const downloadLabel = intl.formatMessage({
+    id: "components.apps.deployments.deployment-details.DeploymentDetails.downloadFileBind",
+    defaultMessage: "Download",
+  });
+
   return (
     <>
-      {canEdit && (
+      {showActions && (
         <span className="file-bind-actions d-inline-flex align-items-center gap-1 flex-shrink-0">
-          <FileBindActionButton
-            id={`file-bind-edit-${fileBind.id}`}
-            icon="edit"
-            label={editLabel}
-            tooltip={editDisabledReason ?? editLabel}
-            disabled={editDisabled}
-            onClick={() =>
-              onEditFileBind({
-                id: fileBind.id,
-                fileName:
-                  fileBind.fileDownloadRequest?.fileName ??
-                  fileBind.deviceFile?.pathOnDevice ??
-                  fileBind.fileName,
-                fileMode: fileBind.fileMode,
-                userId: fileBind.userId,
-                groupId: fileBind.groupId,
-                fileMount: fileBind.fileMount,
-              })
-            }
-          />
+          {canMoveFile && (
+            <FileBindActionButton
+              id={`file-bind-edit-${fileBind.id}`}
+              icon="edit"
+              label={editLabel}
+              tooltip={editDisabledReason ?? editLabel}
+              disabled={editDisabled}
+              onClick={() =>
+                onEditFileBind({
+                  id: fileBind.id,
+                  fileName:
+                    fileBind.fileDownloadRequest?.fileName ??
+                    fileBind.deviceFile?.pathOnDevice ??
+                    fileBind.fileName,
+                  fileMode: fileBind.fileMode,
+                  userId: fileBind.userId,
+                  groupId: fileBind.groupId,
+                  fileMount: fileBind.fileMount,
+                })
+              }
+            />
+          )}
+          {canDownloadFile && (
+            <FileBindActionButton
+              id={`file-bind-download-${fileBind.id}`}
+              icon="download"
+              label={downloadLabel}
+              tooltip={downloadDisabledReason ?? downloadLabel}
+              disabled={downloadDisabled}
+              onClick={() => onDownloadFileBind(fileBind)}
+            />
+          )}
         </span>
       )}
 
       <span className="ms-auto d-inline-flex align-items-center gap-2 flex-shrink-0">
-        {isUpdating && (
+        {(isUpdating || isDownloading) && (
           <span className="d-inline-flex align-items-center gap-1 small text-primary text-nowrap">
             <Spinner size="sm" />
-            {updateStatus === "DOWNLOADING" ? (
+            {isDownloading ? (
+              activeDownload?.status === "IN_PROGRESS" &&
+              activeDownload.progressPercentage != null ? (
+                <FormattedMessage
+                  id="components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadProgress"
+                  defaultMessage="Downloading ({progress}%)"
+                  values={{ progress: activeDownload.progressPercentage }}
+                />
+              ) : (
+                <FormattedMessage
+                  id="components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloading"
+                  defaultMessage="Downloading"
+                />
+              )
+            ) : updateStatus === "DOWNLOADING" ? (
               <FormattedMessage
                 id="components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloading"
                 defaultMessage="Downloading"
@@ -563,20 +721,20 @@ const FileBindNodeActions = ({
           </span>
         )}
 
-        {hasUpdateFailed && (
+        {showFailure && (
           <OverlayTrigger
             placement="top"
             overlay={
               <Tooltip id={`file-bind-error-${fileBind.id}`}>
-                {failedUpdateMessage}
+                {failedMessage}
               </Tooltip>
             }
           >
             <span
               className="d-inline-flex align-items-center text-danger"
               role="status"
-              aria-label={failedUpdateMessage}
-              title={failedUpdateMessage}
+              aria-label={failedMessage}
+              title={failedMessage}
             >
               <Icon icon="warning" />
             </span>
@@ -588,7 +746,6 @@ const FileBindNodeActions = ({
     </>
   );
 };
-
 interface ContainerDeploymentItemProps {
   index: number;
   containerFragmentKey: DeploymentDetails_networkDeployments$key &
@@ -605,8 +762,11 @@ interface ContainerDeploymentItemProps {
   isReady: boolean | null;
   containerName?: string | null;
   canMoveFile: boolean;
+  canDownloadFile: boolean;
   isOnline: boolean;
+  fileBindDownloads: Record<string, FileBindDownloadState>;
   onEditFileBind: (fileBind: EditableFileBind) => void;
+  onDownloadFileBind: (fileBind: FileBindNode) => void;
 }
 
 const STATUS_STYLE = "font-monospace fw-bold text-uppercase small";
@@ -660,8 +820,11 @@ const ContainerDeploymentItem = ({
   isReady,
   containerName,
   canMoveFile,
+  canDownloadFile,
   isOnline,
+  fileBindDownloads,
   onEditFileBind,
+  onDownloadFileBind,
 }: ContainerDeploymentItemProps) => {
   const intl = useIntl();
   const prefix = `container-${index}`;
@@ -1172,8 +1335,11 @@ const ContainerDeploymentItem = ({
                 <FileBindNodeActions
                   fileBind={fileBind}
                   canMoveFile={canMoveFile}
+                  canDownloadFile={canDownloadFile}
                   isOnline={isOnline}
+                  activeDownload={fileBindDownloads[fileBind.id]}
                   onEditFileBind={onEditFileBind}
+                  onDownloadFileBind={onDownloadFileBind}
                 >
                   <ResourceState state={state} isReady={nodeIsReady} />
                 </FileBindNodeActions>
@@ -1419,16 +1585,272 @@ const DeploymentDetails = ({
     }
   }, [activeUpgrade, storageKey]);
 
+  const intl = useIntl();
   const deviceId = deploymentRef?.device?.id ?? "";
   const isOnline = deploymentRef?.device?.online ?? false;
   const canMoveFile =
     deploymentRef?.device?.capabilities?.includes("FILE_TRANSFER_MOVE") ??
     false;
-
+  const canDownloadFile = Boolean(
+    deploymentRef?.device?.capabilities?.includes("FILE_TRANSFER_READ") &&
+    deploymentRef?.device?.fileTransferCapabilities?.deviceToServer?.storage !=
+      null,
+  );
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [editingFileBind, setEditingFileBind] =
     useState<EditableFileBind | null>(null);
+  const [fileBindDownloads, setFileBindDownloads] = useState<
+    Record<string, FileBindDownloadState>
+  >({});
+
+  const fileBindDownloadsRef = useRef(fileBindDownloads);
+  const inFlightDownloadsRef = useRef<Set<string>>(new Set());
+  const triggeredDownloadsRef = useRef<Set<string>>(new Set());
+
+  const updateFileBindDownloads = useCallback(
+    (
+      updater: (
+        prev: Record<string, FileBindDownloadState>,
+      ) => Record<string, FileBindDownloadState>,
+    ) => {
+      const next = updater(fileBindDownloadsRef.current);
+      fileBindDownloadsRef.current = next;
+      setFileBindDownloads(next);
+    },
+    [],
+  );
+
+  const [commitDownloadFileBind] =
+    useMutation<DeploymentDetails_downloadFileBind_Mutation>(
+      DOWNLOAD_FILE_BIND_MUTATION,
+    );
+
+  const formatDownloadError = useCallback(
+    (responseCode?: number | null, responseMessage?: string | null) => {
+      if (responseMessage) {
+        return responseCode != null
+          ? intl.formatMessage(
+              {
+                id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadFailedWithCodeAndMessage",
+                defaultMessage: "File download failed (code {code}): {message}",
+              },
+              { code: responseCode, message: responseMessage },
+            )
+          : responseMessage;
+      }
+
+      if (responseCode != null) {
+        return intl.formatMessage(
+          {
+            id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadFailedWithCode",
+            defaultMessage: "File download failed (code {code}).",
+          },
+          { code: responseCode },
+        );
+      }
+
+      return intl.formatMessage({
+        id: "components.apps.deployments.deployment-details.DeploymentDetails.fileBindDownloadFailedDefault",
+        defaultMessage: "Failed to download the file bind.",
+      });
+    },
+    [intl],
+  );
+
+  const applyFileUploadRequestState = useCallback(
+    (
+      fileBindId: string,
+      fileName: string,
+      request: FileUploadRequestUpdate,
+    ) => {
+      if (request.status === "COMPLETED") {
+        inFlightDownloadsRef.current.delete(fileBindId);
+
+        if (triggeredDownloadsRef.current.has(request.id)) {
+          updateFileBindDownloads((prev) => {
+            const next = { ...prev };
+            delete next[fileBindId];
+            return next;
+          });
+          return;
+        }
+
+        if (!request.getPresignedUrl) {
+          updateFileBindDownloads((prev) => ({
+            ...prev,
+            [fileBindId]: {
+              requestId: request.id,
+              fileName,
+              status: "FAILED",
+              progressPercentage: null,
+              errorMessage: formatDownloadError(),
+            },
+          }));
+          return;
+        }
+
+        triggeredDownloadsRef.current.add(request.id);
+        triggerBrowserDownload(request.getPresignedUrl, fileName);
+        updateFileBindDownloads((prev) => {
+          const next = { ...prev };
+          delete next[fileBindId];
+          return next;
+        });
+        return;
+      }
+
+      if (request.status === "FAILED") {
+        inFlightDownloadsRef.current.delete(fileBindId);
+        updateFileBindDownloads((prev) => ({
+          ...prev,
+          [fileBindId]: {
+            requestId: request.id,
+            fileName,
+            status: "FAILED",
+            progressPercentage: null,
+            errorMessage: formatDownloadError(
+              request.responseCode,
+              request.responseMessage,
+            ),
+          },
+        }));
+        return;
+      }
+
+      const nextStatus: FileBindDownloadStatus =
+        request.status === "IN_PROGRESS"
+          ? "IN_PROGRESS"
+          : request.status === "SENT"
+            ? "SENT"
+            : "PENDING";
+
+      updateFileBindDownloads((prev) => ({
+        ...prev,
+        [fileBindId]: {
+          requestId: request.id,
+          fileName,
+          status: nextStatus,
+          progressPercentage: request.progressPercentage ?? null,
+          errorMessage: null,
+        },
+      }));
+    },
+    [formatDownloadError, updateFileBindDownloads],
+  );
+
+  const handleDownloadFileBind = useCallback(
+    (fileBind: FileBindNode) => {
+      if (inFlightDownloadsRef.current.has(fileBind.id)) {
+        return;
+      }
+
+      inFlightDownloadsRef.current.add(fileBind.id);
+      const fileName = resolveDownloadFileName(fileBind);
+
+      updateFileBindDownloads((prev) => ({
+        ...prev,
+        [fileBind.id]: {
+          requestId: null,
+          fileName,
+          status: "STARTING",
+          progressPercentage: null,
+          errorMessage: null,
+        },
+      }));
+
+      commitDownloadFileBind({
+        variables: { input: { fileBindId: fileBind.id } },
+        onCompleted: (data, errors) => {
+          const allErrors = [
+            ...(errors ?? []),
+            ...(data?.downloadFileBind?.errors ?? []),
+          ];
+
+          if (allErrors.length > 0) {
+            inFlightDownloadsRef.current.delete(fileBind.id);
+            const message = allErrors
+              .map(({ message: msg }) => msg)
+              .filter(Boolean)
+              .join(". ");
+
+            updateFileBindDownloads((prev) => ({
+              ...prev,
+              [fileBind.id]: {
+                requestId: null,
+                fileName,
+                status: "FAILED",
+                progressPercentage: null,
+                errorMessage: message || formatDownloadError(),
+              },
+            }));
+            return;
+          }
+
+          const request = data?.downloadFileBind?.result;
+          if (!request) {
+            inFlightDownloadsRef.current.delete(fileBind.id);
+            updateFileBindDownloads((prev) => ({
+              ...prev,
+              [fileBind.id]: {
+                requestId: null,
+                fileName,
+                status: "FAILED",
+                progressPercentage: null,
+                errorMessage: formatDownloadError(),
+              },
+            }));
+            return;
+          }
+
+          applyFileUploadRequestState(fileBind.id, fileName, request);
+        },
+        onError: (err) => {
+          inFlightDownloadsRef.current.delete(fileBind.id);
+          updateFileBindDownloads((prev) => ({
+            ...prev,
+            [fileBind.id]: {
+              requestId: null,
+              fileName,
+              status: "FAILED",
+              progressPercentage: null,
+              errorMessage: err.message || formatDownloadError(),
+            },
+          }));
+        },
+      });
+    },
+    [
+      applyFileUploadRequestState,
+      commitDownloadFileBind,
+      formatDownloadError,
+      updateFileBindDownloads,
+    ],
+  );
+
+  const handleFileUploadRequestUpdate = useCallback(
+    (updated: FileUploadRequestUpdate) => {
+      const match = Object.entries(fileBindDownloadsRef.current).find(
+        ([, entry]) => entry.requestId === updated.id,
+      );
+
+      if (!match) {
+        return;
+      }
+
+      const [fileBindId, entry] = match;
+      applyFileUploadRequestState(fileBindId, entry.fileName, updated);
+    },
+    [applyFileUploadRequestState],
+  );
+
+  const hasActiveFileBindDownload = useMemo(
+    () =>
+      Object.values(fileBindDownloads).some((entry) =>
+        isActiveDownloadStatus(entry.status),
+      ),
+    [fileBindDownloads],
+  );
 
   const handleShowDeleteModal = useCallback(() => {
     setShowDeleteModal(true);
@@ -1565,12 +1987,30 @@ const DeploymentDetails = ({
           onTargetNotFound={handleTargetNotFound}
         />
       )}
+      {hasActiveFileBindDownload && deviceId && (
+        <FileBindDownloadSubscriber
+          deviceId={deviceId}
+          onUpdate={handleFileUploadRequestUpdate}
+        />
+      )}
       {editingFileBind && deviceId && (
         <EditFileBindModal
           fileBind={editingFileBind}
           deviceId={deviceId}
           onCancel={() => setEditingFileBind(null)}
-          onSuccess={() => setEditingFileBind(null)}
+          onSuccess={() => {
+            if (
+              fileBindDownloadsRef.current[editingFileBind.id]?.status ===
+              "FAILED"
+            ) {
+              updateFileBindDownloads((prev) => {
+                const next = { ...prev };
+                delete next[editingFileBind.id];
+                return next;
+              });
+            }
+            setEditingFileBind(null);
+          }}
         />
       )}
       <div
@@ -1600,8 +2040,11 @@ const DeploymentDetails = ({
                     isReady={node.isReady}
                     containerName={node.container?.name}
                     canMoveFile={canMoveFile}
+                    canDownloadFile={canDownloadFile}
                     isOnline={isOnline}
+                    fileBindDownloads={fileBindDownloads}
                     onEditFileBind={setEditingFileBind}
+                    onDownloadFileBind={handleDownloadFileBind}
                   />
                 ))
               )}
